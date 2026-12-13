@@ -147,21 +147,45 @@
   color: #fff;
 }
 
-/* Aviso de sin conexión */
-.aviso-sin-conexion {
+/* Aviso breve de conexión */
+.aviso-conexion {
   position: fixed;
+  top: 12px;
   left: 50%;
-  bottom: 16px;
   transform: translateX(-50%);
   z-index: 2000;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  max-width: calc(100% - 32px);
-  padding: 0.7rem 1rem;
-  border-radius: 14px;
-  background: #6D6562;
+  gap: 0.4rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(109, 101, 98, 0.92);
   color: #fff;
-  font-size: 0.9rem;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  font-size: 0.8rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  white-space: nowrap;
+  animation: aviso-entrar 0.25s ease;
+}
+
+.aviso-conectado { background: rgba(62, 142, 120, 0.92); }
+
+.aviso-conexion button {
+  display: inline-flex;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px;
+  opacity: 0.8;
+}
+
+@keyframes aviso-entrar {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Icono pequeño junto al usuario mientras no hay conexión */
+.sesion-offline {
+  display: inline-flex;
+  color: #b0a8a6;
 }

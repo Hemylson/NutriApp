@@ -1,5 +1,5 @@
 ---
-import BotonSesion from '../components/auth/BotonSesion.jsx';
+import Encabezado from '../components/Encabezado.astro';
 import PwaHead from '../components/PwaHead.astro';
 ---
 <!DOCTYPE html>
@@ -13,46 +13,7 @@ import PwaHead from '../components/PwaHead.astro';
     <PwaHead />
 </head>
 <body>
-    <header class="header">
-        <div class="container">
-            <div class="logo">
-                <img src="/nutriapp.svg" alt="NutriApp" class="logo-img" />
-                <span class="logo-text">NutriApp</span>
-            </div>
-            <nav class="nav">
-                <a href="/" class="nav-link active">
-                    <span class="nav-icon">🏠</span>
-                    Inicio
-                </a>
-                <a href="/dietas" class="nav-link">
-                    <span class="nav-icon">🥗</span>
-                    Tipos de Dietas
-                </a>
-                <a href="/calculadora" class="nav-link">
-                    <span class="nav-icon">🧮</span>
-                        Calculadora Nutricional
-                </a>
-                <a href="/gestionar-preparaciones" class="nav-link">
-                    <span class="nav-icon">🍳</span>
-                        Preparaciones
-                </a>
-                <a href="/gestionar-planes" class="nav-link">
-                    <span class="nav-icon">📋</span>
-                        Mis Planes
-                </a>
-                <a href="/pacientes" class="nav-link">
-                    <span class="nav-icon">👥</span>
-                        Pacientes
-                </a>
-                <BotonSesion client:only="react" />
-                </nav>
-            <button class="menu-toggle" id="menuToggle">
-                <span></span>
-                <span></span>
-                <span></span>
-            </button>
-        </div>
-    </header>
+    <Encabezado />
 
     <main class="main">
         <!-- Hero Section -->
@@ -910,25 +871,5 @@ import PwaHead from '../components/PwaHead.astro';
         }
     </style>
 
-    <script>
-        // Mobile menu toggle
-        document.addEventListener('DOMContentLoaded', () => {
-            const menuToggle = document.getElementById('menuToggle');
-            const nav = document.querySelector('.nav');
-
-            if (menuToggle && nav) {
-                menuToggle.addEventListener('click', () => {
-                    nav.classList.toggle('active');
-                });
-
-                // Close menu when clicking outside
-                document.addEventListener('click', (e) => {
-                    if (!menuToggle.contains(e.target) && !nav.contains(e.target)) {
-                        nav.classList.remove('active');
-                    }
-                });
-            }
-        });
-    </script>
 </body>
 </html>

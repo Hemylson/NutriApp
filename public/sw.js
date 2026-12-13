@@ -3,18 +3,22 @@
 // dispositivo para que abra sin internet. Los datos (pacientes, planes...)
 // los guarda Firebase por su cuenta, no este archivo.
 
-const VERSION = 'nutriapp-v1';
+const VERSION = 'nutriapp-v2';
 const CACHE_PAGINAS = `${VERSION}-paginas`;
 const CACHE_ARCHIVOS = `${VERSION}-archivos`;
 
+// Con barra final: así las sirve el hosting sin redirigir
 const PAGINAS = [
   '/',
-  '/dietas',
-  '/calculadora',
-  '/pacientes',
-  '/gestionar-planes',
-  '/gestionar-preparaciones'
+  '/dietas/',
+  '/calculadora/',
+  '/pacientes/',
+  '/gestionar-planes/',
+  '/gestionar-preparaciones/'
 ];
+
+// Quita la barra final para que /calculadora y /calculadora/ sean la misma página
+const rutaPagina = (url) => (url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : '/');
 
 const ARCHIVOS_FIJOS = [
   '/manifest.webmanifest',
@@ -23,6 +27,17 @@ const ARCHIVOS_FIJOS = [
   '/icon-192.png',
   '/icon-512.png'
 ];
+
+// El navegador no acepta mostrar una página guardada que vino de una
+// redirección (p. ej. /calculadora -> /calculadora/). Se guarda una copia limpia.
+async function copiaLimpia(respuesta) {
+  if (!respuesta.redirected) return respuesta;
+  return new Response(await respuesta.blob(), {
+    status: respuesta.status,
+    statusText: respuesta.statusText,
+    headers: respuesta.headers
+  });
+}
 
 // Busca los archivos /_astro/ que usa un HTML o un JS
 const RUTA_ASTRO = /\/_astro\/[A-Za-z0-9_.\-]+\.(?:js|css|mjs)/g;
@@ -38,7 +53,7 @@ async function guardarTodo() {
       const respuesta = await fetch(ruta, { cache: 'no-cache' });
       if (!respuesta.ok) continue;
       const html = await respuesta.clone().text();
-      await paginas.put(ruta, respuesta);
+      await paginas.put(rutaPagina(new URL(ruta, self.location.origin)), await copiaLimpia(respuesta));
       (html.match(RUTA_ASTRO) || []).forEach(a => pendientes.add(a));
     } catch (e) {
       // Sin conexión durante la instalación: se guardará al visitarla
@@ -87,8 +102,6 @@ self.addEventListener('activate', (evento) => {
   })());
 });
 
-// Quita la barra final para que /calculadora y /calculadora/ sean la misma página
-const rutaPagina = (url) => (url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : '/');
 
 self.addEventListener('fetch', (evento) => {
   const { request } = evento;
@@ -105,7 +118,7 @@ self.addEventListener('fetch', (evento) => {
       const paginas = await caches.open(CACHE_PAGINAS);
       try {
         const respuesta = await fetch(request);
-        if (respuesta.ok) paginas.put(rutaPagina(url), respuesta.clone());
+        if (respuesta.ok) copiaLimpia(respuesta.clone()).then(r => paginas.put(rutaPagina(url), r));
         return respuesta;
       } catch (e) {
         return (await paginas.match(rutaPagina(url)))

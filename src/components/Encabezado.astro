@@ -1,0 +1,448 @@
+---
+// src/components/Encabezado.astro
+// Encabezado con menú hamburguesa y panel lateral (en computador y celular).
+import BotonSesion from './auth/BotonSesion.jsx';
+
+const ruta = Astro.url.pathname.replace(/\/$/, '') || '/';
+
+const grupos = [
+  {
+    titulo: 'General',
+    enlaces: [
+      { href: '/', icono: '🏠', nombre: 'Inicio', detalle: 'Página principal', color: '#FDE7EC' },
+      { href: '/dietas', icono: '🥗', nombre: 'Tipos de Dietas', detalle: 'Guía de dietas terapéuticas', color: '#E6F4EF' },
+      { href: '/calculadora', icono: '🧮', nombre: 'Calculadora Nutricional', detalle: 'Requerimientos e intercambios', color: '#E8EFF7' }
+    ]
+  },
+  {
+    titulo: 'Mi consulta',
+    enlaces: [
+      { href: '/pacientes', icono: '👥', nombre: 'Pacientes', detalle: 'Fichas, controles y evolución', color: '#F6E9F0' },
+      { href: '/gestionar-planes', icono: '📋', nombre: 'Mis Planes', detalle: 'Planes de menú guardados', color: '#FFF4DE' },
+      { href: '/gestionar-preparaciones', icono: '🍳', nombre: 'Preparaciones', detalle: 'Recetas e intercambios', color: '#FDE7EC' }
+    ]
+  }
+];
+
+const todas = grupos.flatMap(g => g.enlaces);
+const actual = todas.find(e => e.href === ruta);
+---
+
+<header class="enc">
+  <div class="enc-barra">
+    <a href="/" class="enc-logo" aria-label="NutriApp, ir al inicio">
+      <img src="/nutriapp.svg" alt="" class="enc-logo-img" />
+      <span class="enc-logo-texto">NutriApp</span>
+    </a>
+
+    <div class="enc-derecha">
+      {actual && actual.href !== '/' && (
+        <span class="enc-seccion"><span aria-hidden="true">{actual.icono}</span>{actual.nombre}</span>
+      )}
+      <button
+        class="enc-hamburguesa"
+        type="button"
+        aria-label="Abrir menú"
+        aria-expanded="false"
+        aria-controls="enc-panel"
+        data-enc-abrir
+      >
+        <span class="enc-lineas" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="enc-hamburguesa-texto">Menú</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="enc-fondo" data-enc-cerrar hidden></div>
+
+<aside id="enc-panel" class="enc-panel" aria-label="Menú principal" aria-hidden="true" inert>
+  <div class="enc-panel-cabecera">
+    <a href="/" class="enc-logo">
+      <img src="/nutriapp.svg" alt="" class="enc-logo-img" />
+      <span class="enc-logo-texto">NutriApp</span>
+    </a>
+    <button class="enc-cerrar" type="button" aria-label="Cerrar menú" data-enc-cerrar>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <nav class="enc-nav">
+    {grupos.map(grupo => (
+      <div class="enc-grupo">
+        <p class="enc-grupo-titulo">{grupo.titulo}</p>
+        <ul>
+          {grupo.enlaces.map(e => (
+            <li>
+              <a
+                href={e.href}
+                class:list={['enc-enlace', { activo: e.href === ruta }]}
+                aria-current={e.href === ruta ? 'page' : undefined}
+              >
+                <span class="enc-icono" style={`background:${e.color}`} aria-hidden="true">{e.icono}</span>
+                <span class="enc-textos">
+                  <span class="enc-nombre">{e.nombre}</span>
+                  <span class="enc-detalle">{e.detalle}</span>
+                </span>
+                <svg class="enc-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </nav>
+
+  <div class="enc-panel-pie">
+    <BotonSesion client:only="react" />
+    <p class="enc-firma">Hecho con cariño para la nutrición 💖</p>
+  </div>
+</aside>
+
+<script>
+  const panel = document.getElementById('enc-panel');
+  const fondo = document.querySelector('.enc-fondo');
+  const boton = document.querySelector('[data-enc-abrir]');
+
+  function abrir() {
+    if (!panel || !fondo || !boton) return;
+    fondo.hidden = false;
+    panel.removeAttribute('inert');
+    panel.setAttribute('aria-hidden', 'false');
+    boton.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(() => document.documentElement.classList.add('enc-abierto'));
+    panel.querySelector('.enc-enlace.activo, .enc-enlace')?.focus({ preventScroll: true });
+  }
+
+  function cerrar() {
+    if (!panel || !fondo || !boton) return;
+    document.documentElement.classList.remove('enc-abierto');
+    panel.setAttribute('aria-hidden', 'true');
+    panel.setAttribute('inert', '');
+    boton.setAttribute('aria-expanded', 'false');
+    setTimeout(() => { if (!document.documentElement.classList.contains('enc-abierto')) fondo.hidden = true; }, 300);
+    boton.focus({ preventScroll: true });
+  }
+
+  boton?.addEventListener('click', () =>
+    document.documentElement.classList.contains('enc-abierto') ? cerrar() : abrir()
+  );
+  document.querySelectorAll('[data-enc-cerrar]').forEach(el => el.addEventListener('click', cerrar));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.documentElement.classList.contains('enc-abierto')) cerrar();
+  });
+</script>
+
+<style>
+  .enc {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid rgba(235, 146, 163, 0.12);
+    box-shadow: 0 4px 24px rgba(235, 146, 163, 0.08);
+  }
+
+  .enc-barra {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0.85rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .enc-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    text-decoration: none;
+  }
+
+  .enc-logo-img {
+    height: 42px;
+    width: auto;
+    filter: drop-shadow(0 2px 8px rgba(235, 146, 163, 0.3));
+  }
+
+  .enc-logo-texto {
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    background: linear-gradient(135deg, #EB92A3, #A8CFC2);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .enc-derecha {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .enc-seccion {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    background: #fdf2f5;
+    color: #6D6562;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  /* Botón hamburguesa */
+  .enc-hamburguesa {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 1rem 0.55rem 0.8rem;
+    border: 1px solid rgba(235, 146, 163, 0.35);
+    border-radius: 999px;
+    background: #fff;
+    color: #6D6562;
+    font: inherit;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(235, 146, 163, 0.15);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+
+  .enc-hamburguesa:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px rgba(235, 146, 163, 0.28);
+    background: #fffafb;
+  }
+
+  .enc-hamburguesa:focus-visible,
+  .enc-cerrar:focus-visible,
+  .enc-enlace:focus-visible {
+    outline: 3px solid rgba(235, 146, 163, 0.55);
+    outline-offset: 2px;
+  }
+
+  .enc-lineas {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #EB92A3, #F0BCC9);
+    display: inline-block;
+  }
+
+  .enc-lineas span {
+    position: absolute;
+    left: 8px;
+    width: 14px;
+    height: 2px;
+    border-radius: 2px;
+    background: #fff;
+    transition: transform 0.3s ease, opacity 0.2s ease, width 0.3s ease;
+  }
+
+  .enc-lineas span:nth-child(1) { top: 10px; }
+  .enc-lineas span:nth-child(2) { top: 14px; width: 10px; }
+  .enc-lineas span:nth-child(3) { top: 18px; }
+
+  .enc-hamburguesa:hover .enc-lineas span:nth-child(2) { width: 14px; }
+
+  :global(html.enc-abierto) .enc-lineas span:nth-child(1) { transform: translateY(4px) rotate(45deg); }
+  :global(html.enc-abierto) .enc-lineas span:nth-child(2) { opacity: 0; }
+  :global(html.enc-abierto) .enc-lineas span:nth-child(3) { transform: translateY(-4px) rotate(-45deg); }
+
+  /* Fondo */
+  .enc-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: rgba(109, 101, 98, 0.28);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  :global(html.enc-abierto) .enc-fondo { opacity: 1; }
+  :global(html.enc-abierto) { overflow: hidden; }
+
+  /* Panel lateral */
+  .enc-panel {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 1000;
+    width: min(380px, calc(100vw - 24px));
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #ffffff 0%, #fff8fa 100%);
+    border-radius: 28px;
+    box-shadow: 0 24px 60px rgba(109, 101, 98, 0.25);
+    border: 1px solid rgba(235, 146, 163, 0.15);
+    overflow: hidden;
+    transform: translateX(calc(100% + 24px));
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .enc-panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(135deg, #EB92A3, #A8CFC2);
+  }
+
+  :global(html.enc-abierto) .enc-panel { transform: translateX(0); }
+
+  .enc-panel-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.3rem 1.3rem 0.8rem;
+  }
+
+  .enc-panel-cabecera .enc-logo-img { height: 36px; }
+  .enc-panel-cabecera .enc-logo-texto { font-size: 1.25rem; }
+
+  .enc-cerrar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 50%;
+    background: #fdf2f5;
+    color: #EB92A3;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+
+  .enc-cerrar:hover { background: #F0BCC9; color: #fff; transform: rotate(90deg); }
+
+  .enc-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.4rem 1rem 1rem;
+  }
+
+  .enc-grupo + .enc-grupo { margin-top: 0.9rem; }
+
+  .enc-grupo-titulo {
+    margin: 0.4rem 0.6rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #b0a8a6;
+  }
+
+  .enc-nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .enc-enlace {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.65rem 0.7rem;
+    border-radius: 18px;
+    text-decoration: none;
+    color: #6D6562;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+
+  .enc-enlace:hover {
+    background: #fdf2f5;
+    transform: translateX(3px);
+  }
+
+  .enc-icono {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+  }
+
+  .enc-textos {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .enc-nombre { font-weight: 700; font-size: 0.98rem; }
+
+  .enc-detalle {
+    font-size: 0.8rem;
+    color: #9a918f;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .enc-flecha {
+    flex: none;
+    color: #d8cfcd;
+    transition: color 0.2s ease, transform 0.2s ease;
+  }
+
+  .enc-enlace:hover .enc-flecha { color: #EB92A3; transform: translateX(2px); }
+
+  .enc-enlace.activo {
+    background: linear-gradient(135deg, #EB92A3, #F0BCC9);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(235, 146, 163, 0.35);
+  }
+
+  .enc-enlace.activo .enc-detalle,
+  .enc-enlace.activo .enc-flecha { color: rgba(255, 255, 255, 0.85); }
+  .enc-enlace.activo .enc-icono { background: rgba(255, 255, 255, 0.9) !important; }
+
+  .enc-panel-pie {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 1rem 1.3rem 1.2rem;
+    border-top: 1px dashed rgba(235, 146, 163, 0.25);
+  }
+
+  .enc-firma {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #b0a8a6;
+  }
+
+  @media (max-width: 600px) {
+    .enc-barra { padding: 0.7rem 1rem; }
+    .enc-logo-img { height: 36px; }
+    .enc-logo-texto { font-size: 1.25rem; }
+    .enc-seccion { display: none; }
+    .enc-hamburguesa-texto { display: none; }
+    .enc-hamburguesa { padding: 0.45rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .enc-panel, .enc-fondo, .enc-lineas span, .enc-enlace, .enc-hamburguesa { transition: none; }
+  }
+</style>
