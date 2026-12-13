@@ -1,9 +1,9 @@
 ---
 // src/pages/planificador.astro
 import Layout from '../layouts/Layout.astro';
-import PlanificadorMenu from '../components/PlanificadorMenu.jsx';
+import { PlanificadorProtegido } from '../components/auth/paginasProtegidas.jsx';
 ---
 
 <Layout title="Planificador de Menú - NutriApp">
-  <PlanificadorMenu client:load />
+  <PlanificadorProtegido client:load />
 </Layout>
