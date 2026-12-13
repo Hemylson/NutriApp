@@ -114,6 +114,34 @@ export const INTERCAMBIOS_NUTRICIONALES = [
 ];
 
 /**
+ * Valores nutricionales de 1 intercambio (Listas de Alimentos ADA).
+ * cho = carbohidratos (g), chon = proteína (g), cooh = grasa (g), kcal = calorías.
+ * Fuente única: la calculadora (paso 3) y el planificador leen de aquí.
+ */
+export const VALORES_INTERCAMBIO = {
+  lecheDescremada:     { cho: 12, chon: 8, cooh: 2, kcal: 100 },
+  lecheSemidescremada: { cho: 12, chon: 8, cooh: 5, kcal: 120 },
+  lecheEntera:         { cho: 12, chon: 8, cooh: 8, kcal: 160 },
+  vegetales:           { cho: 5,  chon: 2, cooh: 0, kcal: 25 },
+  frutas:              { cho: 15, chon: 0, cooh: 0, kcal: 60 },
+  panesCereales:       { cho: 15, chon: 3, cooh: 1, kcal: 80 },
+  proteinasMagras:     { cho: 0,  chon: 7, cooh: 2, kcal: 45 },
+  proteinasSemimagras: { cho: 0,  chon: 7, cooh: 5, kcal: 75 },
+  proteinasAltas:      { cho: 0,  chon: 7, cooh: 8, kcal: 100 },
+  grasas:              { cho: 0,  chon: 0, cooh: 5, kcal: 45 }
+};
+
+/**
+ * Gramos del macronutriente que aporta 1 intercambio del grupo usado para
+ * sugerir cuántos intercambios faltan (como la fila "INTER" del Excel).
+ */
+export const DIVISORES_SUGERENCIA = {
+  cereales: 15,  // carbohidratos por intercambio de panes y cereales
+  proteinas: 7,  // proteína por intercambio de carne
+  grasas: 5      // grasa por intercambio de grasas
+};
+
+/**
  * Recomendaciones nutricionales predeterminadas
  */
 export const RECOMENDACIONES_PREDETERMINADAS = {

@@ -1,5 +1,39 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Calculator, ChevronLeft, ChevronRight, Utensils, Search, Grid, Table, Target, Droplets } from 'lucide-react';
+import { Calculator, ChevronLeft, ChevronRight, Utensils, Search, Grid, Table, Target, Droplets, Lightbulb } from 'lucide-react';
+import { VALORES_INTERCAMBIO, DIVISORES_SUGERENCIA } from '../utils/constantes';
+
+// Valores unitarios por intercambio, según la clave de grupo/subgrupo de este paso
+const VALORES_UNITARIOS = {
+  lacteos: {
+    descremados: VALORES_INTERCAMBIO.lecheDescremada,
+    semidescremados: VALORES_INTERCAMBIO.lecheSemidescremada,
+    enteros: VALORES_INTERCAMBIO.lecheEntera
+  },
+  verduras: { verduras: VALORES_INTERCAMBIO.vegetales },
+  frutas: { frutas: VALORES_INTERCAMBIO.frutas },
+  cereales: { panesCereales: VALORES_INTERCAMBIO.panesCereales },
+  proteinas: {
+    magra: VALORES_INTERCAMBIO.proteinasMagras,
+    mediana: VALORES_INTERCAMBIO.proteinasSemimagras,
+    alta: VALORES_INTERCAMBIO.proteinasAltas
+  },
+  grasas: { grasas: VALORES_INTERCAMBIO.grasas }
+};
+
+const getValorUnitario = (categoria, subcategoria) =>
+  VALORES_UNITARIOS[categoria]?.[subcategoria] || { cho: 0, chon: 0, cooh: 0, kcal: 0 };
+
+// Calcula los gramos y kcal de un subgrupo a partir del número de intercambios
+const calcularItem = (categoria, subcategoria, cantidad) => {
+  const unit = getValorUnitario(categoria, subcategoria);
+  return {
+    intercambios: cantidad,
+    cho: unit.cho * cantidad,
+    chon: unit.chon * cantidad,
+    cooh: unit.cooh * cantidad,
+    kcal: unit.kcal * cantidad
+  };
+};
 
 const Step3Intercambios = ({ 
   formData = {}, 
@@ -46,10 +80,10 @@ const Step3Intercambios = ({
       if (mergedData[categoria]) {
         Object.keys(existingData[categoria]).forEach(subcategoria => {
           if (mergedData[categoria][subcategoria]) {
-            mergedData[categoria][subcategoria] = {
-              ...mergedData[categoria][subcategoria],
-              ...existingData[categoria][subcategoria]
-            };
+            // Se conserva solo el número de intercambios y se recalculan los
+            // gramos con los valores vigentes (por si se guardaron con valores viejos)
+            const cantidad = parseInt(existingData[categoria][subcategoria]?.intercambios) || 0;
+            mergedData[categoria][subcategoria] = calcularItem(categoria, subcategoria, cantidad);
           }
         });
       }
@@ -129,37 +163,6 @@ const Step3Intercambios = ({
     }
   };
 
-  // Valores unitarios por intercambio
-  const getValorUnitario = (categoria, subcategoria) => {
-    const valores = {
-      lacteos: {
-        descremados: { cho: 12, chon: 8, cooh: 0, kcal: 80 },
-        semidescremados: { cho: 12, chon: 8, cooh: 4, kcal: 120 },
-        enteros: { cho: 12, chon: 8, cooh: 8, kcal: 160 }
-      },
-      verduras: {
-        verduras: { cho: 5, chon: 2, cooh: 0, kcal: 25 }
-      },
-      frutas: {
-        frutas: { cho: 15, chon: 0, cooh: 0, kcal: 60 }
-      },
-      cereales: {
-        panesCereales: { cho: 15, chon: 3, cooh: 2, kcal: 90 }
-      },
-      proteinas: {
-        magra: { cho: 0, chon: 7, cooh: 3, kcal: 55 },
-        mediana: { cho: 0, chon: 7, cooh: 5, kcal: 75 },
-        alta: { cho: 0, chon: 7, cooh: 8, kcal: 95 }
-      },
-      grasas: {
-        grasas: { cho: 0, chon: 0, cooh: 5, kcal: 45 }
-      }
-    };
-    
-    return valores[categoria]?.[subcategoria] || { cho: 0, chon: 0, cooh: 0, kcal: 0 };
-  };
-
-  
 
   // Calcular totales
   const calcularTotales = useCallback(() => {
@@ -197,19 +200,71 @@ const Step3Intercambios = ({
 
   const precision = calcularPrecision();
 
+  // Sugerencia de intercambios (método de la hoja de cálculo):
+  // 1) lácteos, verduras y frutas se eligen a mano;
+  // 2) panes y cereales = carbohidratos que faltan / 15;
+  // 3) carnes = proteína que falta (incluyendo cereales) / 7;
+  // 4) grasas = grasa que falta (incluyendo carnes) / 5.
+  const sumarGrupos = (grupos, macro) =>
+    grupos.reduce((total, grupo) =>
+      total + Object.values(intercambios[grupo] || {}).reduce((s, item) => s + (item[macro] || 0), 0), 0);
+
+  const sugerencias = {
+    cereales: {
+      valor: (metaCarbohidratos - sumarGrupos(['lacteos', 'verduras', 'frutas'], 'cho')) / DIVISORES_SUGERENCIA.cereales,
+      motivo: 'los carbohidratos que faltan después de lácteos, verduras y frutas'
+    },
+    proteinas: {
+      valor: (metaProteinas - sumarGrupos(['lacteos', 'verduras', 'frutas', 'cereales'], 'chon')) / DIVISORES_SUGERENCIA.proteinas,
+      motivo: 'la proteína que falta después de lácteos, verduras, frutas y cereales (total de carnes)'
+    },
+    grasas: {
+      valor: (metaGrasas - sumarGrupos(['lacteos', 'verduras', 'frutas', 'cereales', 'proteinas'], 'cooh')) / DIVISORES_SUGERENCIA.grasas,
+      motivo: 'la grasa que falta después de todos los grupos anteriores'
+    }
+  };
+
+  const renderSugerencia = (categoriaKey, compacto = false) => {
+    const sugerencia = sugerencias[categoriaKey];
+    if (!sugerencia) return null;
+    const cubierta = sugerencia.valor <= 0;
+    const texto = cubierta
+      ? 'Meta ya cubierta'
+      : `Sugerido: ${sugerencia.valor.toFixed(1)}`;
+    return (
+      <div
+        title={`Según ${sugerencia.motivo}`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: compacto ? '4px 8px' : '8px 12px',
+          marginBottom: compacto ? 0 : '16px',
+          borderRadius: '8px',
+          backgroundColor: cubierta ? '#e8f5e8' : '#fff8e1',
+          border: `1px solid ${cubierta ? '#4CAF50' : '#FFC107'}`,
+          color: '#555',
+          fontSize: compacto ? '12px' : '14px',
+          fontWeight: 'bold',
+          whiteSpace: 'nowrap'
+        }}
+      >
+        <Lightbulb style={{ width: '16px', height: '16px', color: cubierta ? '#4CAF50' : '#FFA000' }} />
+        {texto}
+        {!compacto && !cubierta && (
+          <span style={{ fontWeight: 'normal', color: '#777', whiteSpace: 'normal' }}>
+            intercambios, según {sugerencia.motivo}
+          </span>
+        )}
+      </div>
+    );
+  };
+
   const handleIntercambioChange = (categoria, subcategoria, value) => {
     // Permitir vacío y solo números enteros hasta 99
     if (value === '' || (/^\d{1,2}$/.test(value) && parseInt(value) <= 99)) {
       const newValue = value === '' ? 0 : parseInt(value);
-      const valorUnitario = getValorUnitario(categoria, subcategoria);
-
-      const nuevoIntercambio = {
-        intercambios: newValue,
-        cho: valorUnitario.cho * newValue,
-        chon: valorUnitario.chon * newValue,
-        cooh: valorUnitario.cooh * newValue,
-        kcal: valorUnitario.kcal * newValue
-      };
+      const nuevoIntercambio = calcularItem(categoria, subcategoria, newValue);
 
       setIntercambios(prev => ({
         ...prev,
@@ -447,7 +502,9 @@ const Step3Intercambios = ({
               {Math.round(Object.values(intercambios[categoriaKey] || {}).reduce((sum, item) => sum + (item.kcal || 0), 0))} kcal
             </div>
           </div>
-          
+
+          {renderSugerencia(categoriaKey)}
+
           <div style={{
             display: 'grid',
             gap: '16px'
@@ -600,7 +657,9 @@ const Step3Intercambios = ({
                 }}>
                   {categoria.icon} {categoria.nombre.toUpperCase()}
                 </td>
-                <td style={{ padding: '12px', textAlign: 'center', border: '1px solid #ddd' }}>-</td>
+                <td style={{ padding: '12px', textAlign: 'center', border: '1px solid #ddd' }}>
+                  {sugerencias[categoriaKey] ? renderSugerencia(categoriaKey, true) : '-'}
+                </td>
                 <td style={{ padding: '12px', textAlign: 'center', border: '1px solid #ddd' }}>-</td>
                 <td style={{ padding: '12px', textAlign: 'center', border: '1px solid #ddd' }}>-</td>
                 <td style={{ padding: '12px', textAlign: 'center', border: '1px solid #ddd' }}>-</td>

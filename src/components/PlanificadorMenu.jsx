@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { collection, addDoc, updateDoc, doc, getDocs, query, orderBy, Timestamp } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { Calendar, Clock, Plus, X, Save, Search, ChefHat, Download } from 'lucide-react';
-import { TIEMPOS_COMIDA, INTERCAMBIOS_NUTRICIONALES } from '../utils/constantes';
+import { TIEMPOS_COMIDA, INTERCAMBIOS_NUTRICIONALES, VALORES_INTERCAMBIO } from '../utils/constantes';
 import './PlanificadorMenu.css';
 import { generarPDFProfesional } from '../utils/pdfGenerator'; 
 
@@ -236,18 +236,16 @@ export default function PlanificadorMenu({
 
     // Valores nutricionales por intercambio (promedios estándar)
     const valoresPorIntercambio = {
-      lecheDescremada: { kcal: 80, prot: 8, carbs: 12, grasas: 0 },
-      lecheSemidescremada: { kcal: 125, prot: 8, carbs: 12, grasas: 5 },
-      lecheEntera: { kcal: 160, prot: 8, carbs: 12, grasas: 8 },
-      vegetales: { kcal: 25, prot: 2, carbs: 5, grasas: 0 },
-      frutas: { kcal: 60, prot: 0, carbs: 15, grasas: 0 },
-      panesCereales: { kcal: 80, prot: 3, carbs: 15, grasas: 0 },
+      // Grupos ADA: vienen de la fuente única en constantes.js
+      ...Object.fromEntries(
+        Object.entries(VALORES_INTERCAMBIO).map(([key, v]) => [
+          key,
+          { kcal: v.kcal, prot: v.chon, carbs: v.cho, grasas: v.cooh }
+        ])
+      ),
+      // Variantes propias del planificador (no están en la tabla ADA)
       cerealesConGrasa: { kcal: 115, prot: 3, carbs: 15, grasas: 5 },
-      cerealesSinGrasa: { kcal: 80, prot: 3, carbs: 15, grasas: 0 },
-      proteinasMagras: { kcal: 55, prot: 7, carbs: 0, grasas: 3 },
-      proteinasSemimagras: { kcal: 75, prot: 7, carbs: 0, grasas: 5 },
-      proteinasAltas: { kcal: 100, prot: 7, carbs: 0, grasas: 8 },
-      grasas: { kcal: 45, prot: 0, carbs: 0, grasas: 5 }
+      cerealesSinGrasa: { kcal: 80, prot: 3, carbs: 15, grasas: 0 }
     };
 
     // Recorrer el plan y sumar
