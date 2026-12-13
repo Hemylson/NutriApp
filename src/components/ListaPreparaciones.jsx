@@ -1,14 +1,14 @@
 // src/components/ListaPreparaciones.jsx
 import { useState, useEffect } from 'react';
-import { collection, getDocs, doc, deleteDoc, query, orderBy } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { collection, onSnapshot, doc, deleteDoc, query, orderBy } from 'firebase/firestore';
+import { db, esperarEscritura, ESPACIO_ID } from '../firebase/config';
 import { Search, Trash2, Edit, Eye, ChefHat, X, Clock, Utensils } from 'lucide-react';
 import './ListaPreparaciones.css';
 
 /**
  * Componente para listar, ver, editar y eliminar preparaciones guardadas
  */
-export default function ListaPreparaciones({ idUsuario = 'usuario-temporal', onEditar, onCrear }) {
+export default function ListaPreparaciones({ idUsuario = ESPACIO_ID, onEditar, onCrear }) {
   // Estados
   const [preparaciones, setPreparaciones] = useState([]);
   const [preparacionesFiltradas, setPreparacionesFiltradas] = useState([]);
@@ -18,39 +18,22 @@ export default function ListaPreparaciones({ idUsuario = 'usuario-temporal', onE
   const [mostrarModal, setMostrarModal] = useState(false);
 
   /**
-   * Carga las preparaciones desde Firestore
+   * Escucha las preparaciones en tiempo real (también funciona sin conexión)
    */
-  const cargarPreparaciones = async () => {
+  useEffect(() => {
     setCargando(true);
-    try {
-      const q = query(
-        collection(db, 'usuarios', idUsuario, 'preparaciones'),
-        orderBy('creadoEn', 'desc')
-      );
-      
-      const querySnapshot = await getDocs(q);
-      const preps = [];
-      
-      querySnapshot.forEach((doc) => {
-        preps.push({
-          id: doc.id,
-          ...doc.data()
-        });
-      });
-      
-      setPreparaciones(preps);
-      setPreparacionesFiltradas(preps);
-    } catch (error) {
+    const q = query(
+      collection(db, 'usuarios', idUsuario, 'preparaciones'),
+      orderBy('creadoEn', 'desc')
+    );
+    return onSnapshot(q, (snapshot) => {
+      setPreparaciones(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      setCargando(false);
+    }, (error) => {
       console.error('Error al cargar preparaciones:', error);
       alert('Error al cargar las preparaciones');
-    } finally {
       setCargando(false);
-    }
-  };
-
-  // Cargar preparaciones al montar el componente
-  useEffect(() => {
-    cargarPreparaciones();
+    });
   }, [idUsuario]);
 
   /**
@@ -82,8 +65,7 @@ export default function ListaPreparaciones({ idUsuario = 'usuario-temporal', onE
     }
 
     try {
-      await deleteDoc(doc(db, 'usuarios', idUsuario, 'preparaciones', id));
-      await cargarPreparaciones();
+      await esperarEscritura(deleteDoc(doc(db, 'usuarios', idUsuario, 'preparaciones', id)));
       alert('✅ Preparación eliminada exitosamente');
       
       if (preparacionSeleccionada?.id === id) {

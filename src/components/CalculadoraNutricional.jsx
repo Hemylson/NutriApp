@@ -5,9 +5,16 @@ import Step3Intercambios from './Step3Intercambios';
 // 1. Importa el paso 4
 import Step4DistribucionComidas from './Step4DistribucionComidas.jsx';
 import Step5ResumenNutricional from './Step5ResumenNutricional.jsx';
+import { collection, getDocs, onSnapshot, orderBy, query, limit } from 'firebase/firestore';
+import { db, ESPACIO_ID } from '../firebase/config';
+import { calcularEdad } from './pacientes/utilidades';
 const CalculadoraNutricional = () => {
   const [currentStep, setCurrentStep] = useState(1);
+  const [pacientes, setPacientes] = useState([]);
   const [formData, setFormData] = useState({
+    // Paciente vinculado (opcional)
+    idPaciente: '',
+    nombrePaciente: '',
     // Datos personales
     genero: '',
     peso: '',
@@ -167,6 +174,59 @@ const CalculadoraNutricional = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
+  // Pacientes registrados (para llenar los datos automáticamente)
+  useEffect(() => {
+    const q = query(collection(db, 'usuarios', ESPACIO_ID, 'pacientes'), orderBy('nombre', 'asc'));
+    return onSnapshot(q,
+      (snap) => setPacientes(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+      (error) => console.error('Error al cargar pacientes:', error)
+    );
+  }, []);
+
+  // Si se llega desde la ficha de un paciente (?paciente=ID), se selecciona
+  const [idPacienteInicial] = useState(() =>
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('paciente') : null
+  );
+  useEffect(() => {
+    if (idPacienteInicial && !formData.idPaciente && pacientes.some(p => p.id === idPacienteInicial)) {
+      seleccionarPaciente(idPacienteInicial);
+    }
+  }, [pacientes, idPacienteInicial]);
+
+  const seleccionarPaciente = async (id) => {
+    if (!id) {
+      setFormData(prev => ({ ...prev, idPaciente: '', nombrePaciente: '' }));
+      return;
+    }
+    const paciente = pacientes.find(p => p.id === id);
+    if (!paciente) return;
+
+    // Medidas del control más reciente
+    let ultimo = paciente.ultimoControl || null;
+    try {
+      const snap = await getDocs(query(
+        collection(db, 'usuarios', ESPACIO_ID, 'pacientes', id, 'controles'),
+        orderBy('fecha', 'desc'),
+        limit(1)
+      ));
+      if (!snap.empty) ultimo = snap.docs[0].data();
+    } catch (error) {
+      console.error('Error al leer el último control:', error);
+    }
+
+    const edad = calcularEdad(paciente.fechaNacimiento);
+    setFormData(prev => ({
+      ...prev,
+      idPaciente: id,
+      nombrePaciente: paciente.nombre,
+      genero: paciente.sexo || prev.genero,
+      edad: edad != null ? String(edad) : prev.edad,
+      peso: ultimo?.peso != null ? String(ultimo.peso) : prev.peso,
+      pesoLibras: ultimo?.peso != null ? (ultimo.peso * 2.20462).toFixed(1) : prev.pesoLibras,
+      talla: ultimo?.talla != null ? String(ultimo.talla) : prev.talla
+    }));
+  };
+
   const handlePesoChange = (value, unit) => {
     if (unit === 'kg') {
       const kg = parseFloat(value) || '';
@@ -239,6 +299,29 @@ const CalculadoraNutricional = () => {
         </div>
 
         <div className="form-grid">
+          {/* Paciente */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="paciente-calculadora">
+              Paciente <span style={{ fontWeight: 400, opacity: 0.7 }}>(opcional)</span>
+            </label>
+            <select
+              id="paciente-calculadora"
+              className="form-input"
+              value={formData.idPaciente}
+              onChange={(e) => seleccionarPaciente(e.target.value)}
+            >
+              <option value="">Sin paciente: cálculo libre</option>
+              {pacientes.map(p => (
+                <option key={p.id} value={p.id}>{p.nombre}{p.documento ? ` (${p.documento})` : ''}</option>
+              ))}
+            </select>
+            {formData.idPaciente && (
+              <p style={{ fontSize: '0.85rem', opacity: 0.75, margin: '0.4rem 0 0' }}>
+                Se llenaron los datos con su ficha y su último control. Puedes ajustarlos.
+              </p>
+            )}
+          </div>
+
           {/* Género */}
           <div className="form-group">
             <label className="form-label">

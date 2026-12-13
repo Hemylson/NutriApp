@@ -1,4 +1,5 @@
 // src/components/GestionPlanes.jsx
+import { ESPACIO_ID } from '../firebase/config';
 import { useState, useEffect } from 'react';
 import PlanificadorMenu from './PlanificadorMenu.jsx';
 import ListaPlanes from './ListaPlanes.jsx';
@@ -8,7 +9,7 @@ import './GestionPlanes.css';
 /**
  * Componente integrado que maneja la lista y creación/edición de planes
  */
-export default function GestionPlanes({ idUsuario = 'usuario-temporal' }) {
+export default function GestionPlanes({ idUsuario = ESPACIO_ID }) {
   const [vista, setVista] = useState('lista'); // 'lista' | 'crear' | 'editar'
   const [planEditar, setPlanEditar] = useState(null);
   const [recargarLista, setRecargarLista] = useState(0);

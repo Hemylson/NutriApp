@@ -1,0 +1,21 @@
+---
+// src/components/PwaHead.astro
+// Etiquetas para instalar NutriApp en el celular y usarla sin internet.
+const esProduccion = import.meta.env.PROD;
+---
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#EB92A3" />
+<link rel="apple-touch-icon" href="/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="NutriApp" />
+{esProduccion && (
+  <script is:inline>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function (e) {
+          console.error('No se pudo activar el modo sin internet:', e);
+        });
+      });
+    }
+  </script>
+)}

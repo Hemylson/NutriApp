@@ -105,7 +105,7 @@ const Step5ResumenNutricional = ({
   // Estados existentes
   const [activeTab, setActiveTab] = useState('resumen');
   const [copiedText, setCopiedText] = useState('');
-  const [nombrePaciente, setNombrePaciente] = useState('');
+  const [nombrePaciente, setNombrePaciente] = useState(formData?.nombrePaciente || '');
   
   // Nuevos estados para mejoras
   const [loadingStates, setLoadingStates] = useState({
@@ -518,6 +518,7 @@ ${Object.entries(mealTimes).map(([mealId, meal]) => {
   const handleCrearPlan = useCallback(() => {
     const datosNutricionales = {
       nombrePaciente: nombrePaciente.trim() || `Paciente (${datosPersonales.edad} años)`,
+      idPaciente: formData?.idPaciente || null,
       edad: datosPersonales.edad,
       peso: datosPersonales.peso,
       talla: datosPersonales.talla,

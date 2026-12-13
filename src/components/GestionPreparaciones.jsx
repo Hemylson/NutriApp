@@ -1,4 +1,5 @@
 // src/components/GestionPreparaciones.jsx
+import { ESPACIO_ID } from '../firebase/config';
 import { useState } from 'react';
 import FormularioPreparacion from './FormularioPreparacion.jsx';
 import ListaPreparaciones from './ListaPreparaciones.jsx';
@@ -8,7 +9,7 @@ import './GestionPreparaciones.css';
 /**
  * Componente integrado que maneja la lista y edición de preparaciones
  */
-export default function GestionPreparaciones({ idUsuario = 'usuario-temporal' }) {
+export default function GestionPreparaciones({ idUsuario = ESPACIO_ID }) {
   const [vista, setVista] = useState('lista'); // 'lista' | 'crear' | 'editar'
   const [preparacionEditar, setPreparacionEditar] = useState(null);
   const [recargarLista, setRecargarLista] = useState(0);

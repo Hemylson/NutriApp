@@ -1,0 +1,9 @@
+---
+// src/pages/pacientes.astro
+import Layout from '../layouts/Layout.astro';
+import { PacientesProtegidos } from '../components/auth/paginasProtegidas.jsx';
+---
+
+<Layout title="Mis Pacientes - NutriApp">
+  <PacientesProtegidos client:load />
+</Layout>

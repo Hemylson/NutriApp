@@ -1,12 +1,12 @@
 ---
 // src/pages/mis-preparaciones.astro
 import Layout from '../layouts/Layout.astro';
-import ListaPreparaciones from '../components/ListaPreparaciones.jsx';
+import { ListaPreparacionesProtegida } from '../components/auth/paginasProtegidas.jsx';
 ---
 
 <Layout title="Mis Preparaciones - NutriApp">
   <div class="page-container">
-    <ListaPreparaciones client:load />
+    <ListaPreparacionesProtegida client:load />
   </div>
 
   <style>

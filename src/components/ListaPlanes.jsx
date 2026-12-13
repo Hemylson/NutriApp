@@ -1,51 +1,36 @@
 // src/components/ListaPlanes.jsx
 import { useState, useEffect } from 'react';
-import { collection, getDocs, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { collection, onSnapshot, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
+import { db, esperarEscritura, ESPACIO_ID } from '../firebase/config';
 import { Calendar, Trash2, Edit, Eye, X, Clock, User } from 'lucide-react';
 import './ListaPlanes.css';
 
 /**
  * Componente para listar planes de menú guardados
  */
-export default function ListaPlanes({ idUsuario = 'usuario-temporal', onEditar, onCrear }) {
+export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear }) {
   const [planes, setPlanes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [planSeleccionado, setPlanSeleccionado] = useState(null);
   const [mostrarModal, setMostrarModal] = useState(false);
 
   /**
-   * Carga los planes guardados
+   * Escucha los planes en tiempo real (también funciona sin conexión)
    */
-  const cargarPlanes = async () => {
+  useEffect(() => {
     setCargando(true);
-    try {
-      const q = query(
-        collection(db, 'usuarios', idUsuario, 'planesPlan'),
-        orderBy('creadoEn', 'desc')
-      );
-      
-      const querySnapshot = await getDocs(q);
-      const planesData = [];
-      
-      querySnapshot.forEach((doc) => {
-        planesData.push({
-          id: doc.id,
-          ...doc.data()
-        });
-      });
-      
-      setPlanes(planesData);
-    } catch (error) {
+    const q = query(
+      collection(db, 'usuarios', idUsuario, 'planesPlan'),
+      orderBy('creadoEn', 'desc')
+    );
+    return onSnapshot(q, (snapshot) => {
+      setPlanes(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      setCargando(false);
+    }, (error) => {
       console.error('Error al cargar planes:', error);
       alert('Error al cargar los planes');
-    } finally {
       setCargando(false);
-    }
-  };
-
-  useEffect(() => {
-    cargarPlanes();
+    });
   }, [idUsuario]);
 
   /**
@@ -57,8 +42,7 @@ export default function ListaPlanes({ idUsuario = 'usuario-temporal', onEditar, 
     }
 
     try {
-      await deleteDoc(doc(db, 'usuarios', idUsuario, 'planesPlan', id));
-      await cargarPlanes();
+      await esperarEscritura(deleteDoc(doc(db, 'usuarios', idUsuario, 'planesPlan', id)));
       alert('✅ Plan eliminado exitosamente');
       
       if (planSeleccionado?.id === id) {

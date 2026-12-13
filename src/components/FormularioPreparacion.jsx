@@ -1,7 +1,7 @@
 // src/components/FormularioPreparacion.jsx
 import { useState, useEffect } from 'react';
-import { collection, addDoc, updateDoc, doc, Timestamp } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { collection, setDoc, updateDoc, doc, Timestamp } from 'firebase/firestore';
+import { db, esperarEscritura, ESPACIO_ID } from '../firebase/config';
 import { UNIDADES_PREDEFINIDAS, METODOS_COCCION, INTERCAMBIOS_NUTRICIONALES, generarId } from '../utils/constantes';
 import './FormularioPreparacion.css';
 
@@ -10,7 +10,7 @@ import './FormularioPreparacion.css';
  * Estilo kawaii profesional
  */
 export default function FormularioPreparacion({ 
-  idUsuario = 'usuario-temporal', 
+  idUsuario = ESPACIO_ID, 
   onGuardado,
   preparacionEditar = null, // Nueva prop para editar
   onCancelar = null // Nueva prop para cancelar edición
@@ -181,7 +181,7 @@ export default function FormularioPreparacion({
       if (modoEdicion && idPreparacion) {
         // Actualizar preparación existente
         const docRef = doc(db, 'usuarios', idUsuario, 'preparaciones', idPreparacion);
-        await updateDoc(docRef, preparacionData);
+        await esperarEscritura(updateDoc(docRef, preparacionData));
         
         console.log('Preparación actualizada con ID:', idPreparacion);
         alert('✅ Preparación actualizada exitosamente');
@@ -194,10 +194,8 @@ export default function FormularioPreparacion({
         preparacionData.idUsuario = idUsuario;
         preparacionData.creadoEn = Timestamp.now();
         
-        const docRef = await addDoc(
-          collection(db, 'usuarios', idUsuario, 'preparaciones'),
-          preparacionData
-        );
+        const docRef = doc(collection(db, 'usuarios', idUsuario, 'preparaciones'));
+        await esperarEscritura(setDoc(docRef, preparacionData));
 
         console.log('Preparación guardada con ID:', docRef.id);
         alert('✅ Preparación guardada exitosamente');

@@ -1,7 +1,7 @@
 // src/components/PlanificadorMenu.jsx
 import { useState, useEffect } from 'react';
-import { collection, addDoc, updateDoc, doc, getDocs, query, orderBy, Timestamp } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { collection, setDoc, updateDoc, doc, getDocs, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
+import { db, esperarEscritura, ESPACIO_ID } from '../firebase/config';
 import { Calendar, Clock, Plus, X, Save, Search, ChefHat, Download } from 'lucide-react';
 import { TIEMPOS_COMIDA, INTERCAMBIOS_NUTRICIONALES, VALORES_INTERCAMBIO } from '../utils/constantes';
 import './PlanificadorMenu.css';
@@ -11,7 +11,7 @@ import { generarPDFProfesional } from '../utils/pdfGenerator';
  * Planificador de menú - Asigna preparaciones a tiempos de comida
  */
 export default function PlanificadorMenu({ 
-  idUsuario = 'usuario-temporal',
+  idUsuario = ESPACIO_ID,
   planEditar = null,
   onGuardado,
   onCancelar,
@@ -25,6 +25,8 @@ export default function PlanificadorMenu({
 
   // Estados del plan
   const [nombrePaciente, setNombrePaciente] = useState('');
+  const [idPaciente, setIdPaciente] = useState('');
+  const [pacientes, setPacientes] = useState([]);
   const [tiemposSeleccionados, setTiemposSeleccionados] = useState([
     'Desayuno',
     'Refrigerio AM',
@@ -55,6 +57,9 @@ export default function PlanificadorMenu({
       if (datosNutricionales.nombrePaciente) {
         setNombrePaciente(datosNutricionales.nombrePaciente);
       }
+      if (datosNutricionales.idPaciente) {
+        setIdPaciente(datosNutricionales.idPaciente);
+      }
     }
   }, [datosNutricionales]);
 
@@ -66,6 +71,7 @@ export default function PlanificadorMenu({
       setModoEdicion(true);
       setIdPlan(planEditar.id);
       setNombrePaciente(planEditar.nombrePaciente || '');
+      setIdPaciente(planEditar.idPaciente || '');
       setTiemposSeleccionados(planEditar.tiemposComida || []);
       setNumOpciones(planEditar.numOpciones || 3);
       setGridPlan(planEditar.gridPlan || {});
@@ -102,6 +108,23 @@ export default function PlanificadorMenu({
 
     cargarPreparaciones();
   }, [idUsuario]);
+
+  /**
+   * Pacientes registrados, para vincular el plan a uno de ellos
+   */
+  useEffect(() => {
+    const q = query(collection(db, 'usuarios', idUsuario, 'pacientes'), orderBy('nombre', 'asc'));
+    return onSnapshot(q,
+      (snapshot) => setPacientes(snapshot.docs.map(d => ({ id: d.id, ...d.data() }))),
+      (error) => console.error('Error al cargar pacientes:', error)
+    );
+  }, [idUsuario]);
+
+  const seleccionarPaciente = (id) => {
+    setIdPaciente(id);
+    const paciente = pacientes.find(p => p.id === id);
+    if (paciente) setNombrePaciente(paciente.nombre);
+  };
 
   /**
    * Inicializa el grid del plan
@@ -359,6 +382,7 @@ export default function PlanificadorMenu({
     try {
       const planData = {
         nombrePaciente: nombrePaciente.trim(),
+        idPaciente: idPaciente || null,
         tiemposComida: tiemposSeleccionados,
         numOpciones,
         gridPlan,
@@ -368,7 +392,7 @@ export default function PlanificadorMenu({
       if (modoEdicion && idPlan) {
         // Actualizar plan existente
         const docRef = doc(db, 'usuarios', idUsuario, 'planesPlan', idPlan);
-        await updateDoc(docRef, planData);
+        await esperarEscritura(updateDoc(docRef, planData));
         
         console.log('Plan actualizado con ID:', idPlan);
         alert('✅ Plan actualizado exitosamente');
@@ -381,10 +405,8 @@ export default function PlanificadorMenu({
         planData.idUsuario = idUsuario;
         planData.creadoEn = Timestamp.now();
 
-        const docRef = await addDoc(
-          collection(db, 'usuarios', idUsuario, 'planesPlan'),
-          planData
-        );
+        const docRef = doc(collection(db, 'usuarios', idUsuario, 'planesPlan'));
+        await esperarEscritura(setDoc(docRef, planData));
 
         console.log('Plan guardado con ID:', docRef.id);
         alert('✅ Plan guardado exitosamente');
@@ -821,6 +843,20 @@ export default function PlanificadorMenu({
               placeholder="Ej: María González"
               className="config-input"
             />
+          </div>
+
+          <div className="config-field">
+            <label className="config-label">Vincular a paciente</label>
+            <select
+              value={idPaciente}
+              onChange={(e) => seleccionarPaciente(e.target.value)}
+              className="config-select"
+            >
+              <option value="">Sin vincular</option>
+              {pacientes.map(p => (
+                <option key={p.id} value={p.id}>{p.nombre}{p.documento ? ` (${p.documento})` : ''}</option>
+              ))}
+            </select>
           </div>
 
           <div className="config-field">
