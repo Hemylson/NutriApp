@@ -189,3 +189,16 @@
   display: inline-flex;
   color: #b0a8a6;
 }
+
+/* Estado de la copia sin internet */
+.sesion-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: #8a8280;
+}
+
+.sesion-sync-ok { color: #3E8E78; }
+
+.sesion-sync-girando { animation: sesion-girar 1s linear infinite; }

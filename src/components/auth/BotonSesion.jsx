@@ -1,8 +1,9 @@
 // src/components/auth/BotonSesion.jsx
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LogOut, WifiOff, Wifi, X } from 'lucide-react';
+import { LogOut, WifiOff, Wifi, X, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useSesion, cerrarSesion } from './useSesion';
+import { useSincronizacion } from './useSincronizacion';
 import './auth.css';
 
 /**
@@ -11,6 +12,7 @@ import './auth.css';
  */
 export default function BotonSesion() {
   const { usuario } = useSesion();
+  const sincronizacion = useSincronizacion(usuario);
   const [enLinea, setEnLinea] = useState(true);
   const [aviso, setAviso] = useState(null); // 'sin-conexion' | 'conectado' | null
 
@@ -67,6 +69,27 @@ export default function BotonSesion() {
           </button>
         </div>
       )}
+      {usuario && <EstadoSincronizacion {...sincronizacion} />}
     </>
+  );
+}
+
+function EstadoSincronizacion({ estado, ultima }) {
+  const hora = ultima
+    ? ultima.toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    : null;
+
+  if (estado === 'sincronizando') {
+    return (
+      <span className="sesion-sync">
+        <RefreshCw size={13} className="sesion-sync-girando" /> Descargando datos para usar sin internet…
+      </span>
+    );
+  }
+  return (
+    <span className="sesion-sync" title="Pacientes, controles, planes y preparaciones están guardados en este dispositivo">
+      <CheckCircle2 size={13} className="sesion-sync-ok" />
+      {hora ? `Datos guardados sin internet · ${hora}` : 'Aún no se han descargado los datos'}
+    </span>
   );
 }
