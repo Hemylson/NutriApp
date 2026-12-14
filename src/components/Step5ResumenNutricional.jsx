@@ -557,7 +557,9 @@ ${Object.entries(mealTimes).map(([mealId, meal]) => {
       get: datosPersonales.get,
       
       // ✅ SOLUCIÓN
-      intercambios: formData.intercambios  // ← USA ESTO
+      intercambios: formData.intercambios,
+      // Intercambios por tiempo de comida (paso 4), para armar el plan
+      distribucionComidas: formData.distribucionComidas || null
     };
 
     localStorage.setItem('datosNutricionales', JSON.stringify(datosNutricionales));

@@ -1,7 +1,7 @@
 // src/utils/pdfGenerator.js
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { prepsDeCelda } from './planes';
+import { prepsDeCelda, intercambiosDelTiempo } from './planes';
 
 /**
  * Genera un PDF profesional del plan de alimentación
@@ -83,8 +83,13 @@ export const generarPDFProfesional = (datosExportacion) => {
   
   const startY = nombreY + 10;
   
+  // Columna de intercambios por tiempo (si el plan viene de la distribución de la calculadora)
+  const distribucion = datosNutricionales?.distribucionComidas || null;
+  const conIntercambios = tiemposComida.some(t => intercambiosDelTiempo(distribucion, t).length > 0);
+  const fijas = conIntercambios ? 2 : 1;
+
   // Preparar headers
-  const headers = [['Tiempo de\ncomida']];
+  const headers = [conIntercambios ? ['Intercambio', 'Tiempo de\ncomida'] : ['Tiempo de\ncomida']];
   for (let i = 1; i <= numOpciones; i++) {
     headers[0].push(`Opción ${i}`);
   }
@@ -95,8 +100,10 @@ export const generarPDFProfesional = (datosExportacion) => {
   const nombresPorCelda = [];
   
   tiemposComida.forEach(tiempo => {
-    const row = [tiempo];
-    const nombresFila = [null];
+    const row = conIntercambios
+      ? [intercambiosDelTiempo(distribucion, tiempo).map(g => `${comoFraccion(g.cantidad)} ${g.sigla}`).join('\n'), tiempo]
+      : [tiempo];
+    const nombresFila = conIntercambios ? [null, null] : [null];
     
     for (let i = 1; i <= numOpciones; i++) {
       const preps = prepsDeCelda(gridPlan[tiempo]?.[i]);
@@ -181,20 +188,19 @@ export const generarPDFProfesional = (datosExportacion) => {
         fontSize: 8,
         minCellHeight: 10
     },
-    columnStyles: {
-        0: { 
-        cellWidth: 28, 
-        fontStyle: 'bold',
-        halign: 'left',
-        fillColor: [240, 240, 240],
-        fontSize: 8
+    columnStyles: conIntercambios
+      ? {
+          0: { cellWidth: 22, fontStyle: 'bold', halign: 'left', fillColor: [255, 255, 255], fontSize: 8 },
+          1: { cellWidth: 24, fontStyle: 'bold', halign: 'left', fillColor: [240, 240, 240], fontSize: 8 }
         }
-    },
+      : {
+          0: { cellWidth: 28, fontStyle: 'bold', halign: 'left', fillColor: [240, 240, 240], fontSize: 8 }
+        },
     margin: { left: margin, right: margin },
     tableWidth: 'auto',
     // El nombre de cada preparación va en negrita (el resto del texto, normal)
     willDrawCell: (data) => {
-      if (data.section !== 'body' || data.column.index === 0) return;
+      if (data.section !== 'body' || data.column.index < fijas) return;
       const nombres = nombresPorCelda[data.row.index]?.[data.column.index];
       if (!nombres?.length) return;
       data.cell.lineasConFormato = marcarNombres(data.cell.text, nombres);

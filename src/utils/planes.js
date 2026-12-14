@@ -47,3 +47,60 @@ export const exportarPlanGuardado = async (plan) => {
     recomendaciones: []
   });
 };
+
+/**
+ * Intercambios que la distribución de la calculadora (paso 4) asigna a cada
+ * tiempo de comida del plan, para guiar la elección de preparaciones.
+ */
+const TIEMPO_A_DISTRIBUCION = {
+  'Desayuno': 'desayuno',
+  'Refrigerio AM': 'merienda1',
+  'Almuerzo': 'almuerzo',
+  'Refrigerio PM': 'merienda2',
+  'Cena': 'cena'
+};
+
+// Grupo de la calculadora -> clave de los intercambios de las preparaciones
+export const GRUPOS_DISTRIBUCION = [
+  { id: 'descremados', clave: 'lecheDescremada', sigla: 'LD', nombre: 'Leche descremada' },
+  { id: 'semidescremados', clave: 'lecheSemidescremada', sigla: 'LS', nombre: 'Leche semidescremada' },
+  { id: 'enteros', clave: 'lecheEntera', sigla: 'LE', nombre: 'Leche entera' },
+  { id: 'verduras', clave: 'vegetales', sigla: 'V', nombre: 'Vegetales' },
+  { id: 'frutas', clave: 'frutas', sigla: 'F', nombre: 'Frutas' },
+  { id: 'panesCereales', clave: 'panesCereales', sigla: 'PC', nombre: 'Panes y cereales' },
+  { id: 'conGrasa', clave: 'cerealesConGrasa', sigla: 'CG', nombre: 'Cereales con grasa' },
+  { id: 'sinGrasa', clave: 'cerealesSinGrasa', sigla: 'CSG', nombre: 'Cereales sin grasa' },
+  { id: 'magra', clave: 'proteinasMagras', sigla: 'PM', nombre: 'Proteína magra' },
+  { id: 'mediana', clave: 'proteinasSemimagras', sigla: 'PS', nombre: 'Proteína semimagra' },
+  { id: 'alta', clave: 'proteinasAltas', sigla: 'PA', nombre: 'Proteína alta en grasa' },
+  { id: 'grasas', clave: 'grasas', sigla: 'G', nombre: 'Grasas' }
+];
+
+/** Lista [{ ...grupo, cantidad }] de lo que debe llevar ese tiempo de comida. */
+export const intercambiosDelTiempo = (distribucion, tiempo) => {
+  const clave = TIEMPO_A_DISTRIBUCION[tiempo];
+  if (!distribucion || !clave) return [];
+  return GRUPOS_DISTRIBUCION
+    .map(g => ({ ...g, cantidad: parseFloat(distribucion[g.id]?.[clave]) || 0 }))
+    .filter(g => g.cantidad > 0);
+};
+
+/** Compara lo que llevan las preparaciones de una celda con lo indicado. */
+export const compararCelda = (objetivo, preps) => {
+  const lleva = {};
+  preps.forEach(p => Object.entries(p?.intercambios || {}).forEach(([k, v]) => {
+    lleva[k] = (lleva[k] || 0) + (parseFloat(v) || 0);
+  }));
+  const faltan = [];
+  const sobran = [];
+  objetivo.forEach(g => {
+    const d = Math.round(((lleva[g.clave] || 0) - g.cantidad) * 100) / 100;
+    if (d < 0) faltan.push({ ...g, cantidad: -d });
+    if (d > 0) sobran.push({ ...g, cantidad: d });
+  });
+  // Grupos que la distribución no pide en ese tiempo
+  GRUPOS_DISTRIBUCION.forEach(g => {
+    if (!objetivo.some(o => o.id === g.id) && lleva[g.clave] > 0) sobran.push({ ...g, cantidad: lleva[g.clave] });
+  });
+  return { faltan, sobran };
+};

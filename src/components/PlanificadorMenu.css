@@ -1406,3 +1406,37 @@
   opacity: 0.85;
 }
 .cell-preparacion .btn-agregar-otra:hover { opacity: 1; }
+
+/* Intercambios que la distribución asigna a cada tiempo de comida */
+.tiempo-intercambios {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  background: #fff;
+  border: 1px solid #d9c2cc;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #4a3540;
+}
+
+.celda-estado {
+  margin-bottom: 0.4rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.celda-estado.completa {
+  background: #e6f4ea;
+  color: #1e6b34;
+}
+
+.celda-estado.incompleta {
+  background: #fff4e0;
+  color: #8a5300;
+}

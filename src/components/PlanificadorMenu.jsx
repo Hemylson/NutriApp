@@ -6,7 +6,10 @@ import { Calendar, Clock, Plus, X, Save, Search, ChefHat, Download } from 'lucid
 import { TIEMPOS_COMIDA, INTERCAMBIOS_NUTRICIONALES, VALORES_INTERCAMBIO } from '../utils/constantes';
 import './PlanificadorMenu.css';
 import { generarPDFProfesional } from '../utils/pdfGenerator';
-import { prepsDeCelda, todasLasPreparaciones, limpiarParaFirestore } from '../utils/planes';
+import { prepsDeCelda, todasLasPreparaciones, limpiarParaFirestore, intercambiosDelTiempo, compararCelda } from '../utils/planes';
+import { comoFraccion } from '../utils/pdfGenerator';
+
+const textoIntercambios = (lista) => lista.map(g => `${comoFraccion(g.cantidad)} ${g.sigla}`).join(', ');
 
 /**
  * Planificador de menú - Asigna preparaciones a tiempos de comida
@@ -20,6 +23,7 @@ export default function PlanificadorMenu({
 }) {
   // Al editar, se usan los datos de la calculadora guardados con el plan
   const datosNutricionales = datosDeCalculadora || planEditar?.datosNutricionales || null;
+  const distribucion = datosNutricionales?.distribucionComidas || null;
 
   // Estados del plan
   const [nombrePaciente, setNombrePaciente] = useState('');
@@ -896,14 +900,30 @@ export default function PlanificadorMenu({
                         <Clock className="icon-xs" />
                         {obtenerHoraTiempo(tiempo)}
                       </span>
+                      {intercambiosDelTiempo(distribucion, tiempo).length > 0 && (
+                        <div className="tiempo-intercambios" title="Intercambios de la distribución por tiempos de comida">
+                          {intercambiosDelTiempo(distribucion, tiempo).map(g => (
+                            <span key={g.id} title={g.nombre}>{comoFraccion(g.cantidad)} {g.sigla}</span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </td>
                   {Array.from({ length: numOpciones }, (_, i) => {
                     const opcion = i + 1;
                     const preps = prepsDeCelda(gridPlan[tiempo]?.[opcion]);
+                    const objetivo = intercambiosDelTiempo(distribucion, tiempo);
+                    const estado = objetivo.length && preps.length ? compararCelda(objetivo, preps) : null;
 
                     return (
                       <td key={opcion} className="cell-preparacion">
+                        {estado && (
+                          <div className={`celda-estado ${estado.faltan.length || estado.sobran.length ? 'incompleta' : 'completa'}`}>
+                            {!estado.faltan.length && !estado.sobran.length && 'Cumple la distribución'}
+                            {estado.faltan.length > 0 && <div>Faltan: {textoIntercambios(estado.faltan)}</div>}
+                            {estado.sobran.length > 0 && <div>Sobran: {textoIntercambios(estado.sobran)}</div>}
+                          </div>
+                        )}
                         {preps.map((prep, indice) => (
                           <div key={`${prep.id || prep.nombre}-${indice}`} className="prep-asignada">
                             <div className="prep-nombre">{prep.nombre}</div>
