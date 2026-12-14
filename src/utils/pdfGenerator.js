@@ -91,9 +91,12 @@ export const generarPDFProfesional = (datosExportacion) => {
 
   // Preparar filas
   const rows = [];
+  // Nombres de las preparaciones de cada celda, para escribirlos en negrita
+  const nombresPorCelda = [];
   
   tiemposComida.forEach(tiempo => {
     const row = [tiempo];
+    const nombresFila = [null];
     
     for (let i = 1; i <= numOpciones; i++) {
       const preps = prepsDeCelda(gridPlan[tiempo]?.[i]);
@@ -146,9 +149,11 @@ export const generarPDFProfesional = (datosExportacion) => {
         return contenido.trim();
       });
       row.push(textos.join('\n\n+ '));
+      nombresFila.push(preps.map(p => p.nombre || ''));
     }
     
     rows.push(row);
+    nombresPorCelda.push(nombresFila);
   });
 
   // Generar tabla usando autoTable
@@ -186,7 +191,37 @@ export const generarPDFProfesional = (datosExportacion) => {
         }
     },
     margin: { left: margin, right: margin },
-    tableWidth: 'auto'
+    tableWidth: 'auto',
+    // El nombre de cada preparación va en negrita (el resto del texto, normal)
+    willDrawCell: (data) => {
+      if (data.section !== 'body' || data.column.index === 0) return;
+      const nombres = nombresPorCelda[data.row.index]?.[data.column.index];
+      if (!nombres?.length) return;
+      data.cell.lineasConFormato = marcarNombres(data.cell.text, nombres);
+      data.cell.text = [];
+    },
+    didDrawCell: (data) => {
+      const lineas = data.cell.lineasConFormato;
+      if (!lineas) return;
+      const { cell } = data;
+      const tamano = cell.styles.fontSize;
+      const altoLinea = (tamano * doc.getLineHeightFactor()) / doc.internal.scaleFactor;
+      const x = cell.x + cell.padding('left');
+      const anchoDisponible = cell.width - cell.padding('left') - cell.padding('right');
+      let y = cell.y + cell.padding('top');
+      doc.setTextColor(0, 0, 0);
+      lineas.forEach(({ texto, negrita }) => {
+        doc.setFont('helvetica', negrita ? 'bold' : 'normal');
+        doc.setFontSize(tamano);
+        // La negrita es un poco más ancha: si no cabe, se reduce esa línea
+        const ancho = doc.getTextWidth(texto);
+        if (ancho > anchoDisponible) doc.setFontSize(tamano * anchoDisponible / ancho);
+        doc.text(texto, x, y, { baseline: 'top' });
+        y += altoLinea;
+      });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(tamano);
+    }
     });
 
   // ===================================
@@ -276,3 +311,31 @@ export const generarPDFProfesional = (datosExportacion) => {
   
   return true;
 };
+/**
+ * Recibe las líneas de una celda (ya cortadas por ancho) y los nombres de sus
+ * preparaciones, y marca qué líneas forman cada nombre para ponerlas en negrita.
+ */
+function marcarNombres(lineas, nombres) {
+  const normalizar = (t) => t.replace(/\s+/g, ' ').trim();
+  const resultado = lineas.map(texto => ({ texto, negrita: false }));
+  let k = 0;
+  let i = 0;
+  while (i < lineas.length && k < nombres.length) {
+    const objetivo = normalizar((k > 0 ? '+ ' : '') + nombres[k]);
+    let acumulado = '';
+    let encontrado = -1;
+    for (let j = i; j < lineas.length; j++) {
+      acumulado = normalizar(`${acumulado} ${lineas[j]}`);
+      if (acumulado === objetivo) { encontrado = j; break; }
+      if (acumulado.length >= objetivo.length) break;
+    }
+    if (encontrado >= 0) {
+      for (let j = i; j <= encontrado; j++) resultado[j].negrita = true;
+      k++;
+      i = encontrado + 1;
+    } else {
+      i++;
+    }
+  }
+  return resultado;
+}
