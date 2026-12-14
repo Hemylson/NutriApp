@@ -3,7 +3,8 @@
 // ganancia de peso (gestantes) y requerimientos sugeridos (renales).
 import { useMemo, useState } from 'react';
 import {
-  ResponsiveContainer, ComposedChart, Line, Scatter, XAxis, YAxis, CartesianGrid, Tooltip
+  ResponsiveContainer, ComposedChart, Line, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, LabelList,
+  usePlotArea, useYAxisDomain
 } from 'recharts';
 import { Baby, HeartPulse, Droplets } from 'lucide-react';
 import {
@@ -19,7 +20,11 @@ const COLOR_PACIENTE = '#C2536C';
 const COLORES_DE = {
   'z-3': '#B23A48', 'z-2': '#E07A5F', 'z-1': '#C9C1BF', z0: '#3E8E78', z1: '#C9C1BF', z2: '#E07A5F', z3: '#B23A48'
 };
-const ETIQUETA_DE = { 'z-3': '-3', 'z-2': '-2', 'z-1': '-1', z0: 'Mediana', z1: '+1', z2: '+2', z3: '+3' };
+const ETIQUETA_DE = { 'z-3': '-3', 'z-2': '-2', 'z-1': '-1', z0: '0', z1: '+1', z2: '+2', z3: '+3' };
+// Color del texto de cada etiqueta: más oscuro que la línea para que se lea bien
+const TEXTO_DE = {
+  'z-3': '#8E2433', 'z-2': '#A8492F', 'z-1': '#6D6562', z0: '#24614F', z1: '#6D6562', z2: '#A8492F', z3: '#8E2433'
+};
 
 const redondear = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
@@ -122,6 +127,7 @@ function PanelCrecimiento({ paciente, controles }) {
             </>
           )}
           <p className="pac-grafica-nota">
+            Los números a la derecha son el puntaje Z de cada curva: 0 es la mediana; +1, +2 y +3 están por encima, y -1, -2 y -3 por debajo.
             Fuente: patrones de crecimiento OMS 2006 (0 a 5 años) y referencia OMS 2007 (5 a 19 años), los mismos de las gráficas del MINSAL.
           </p>
         </>
@@ -153,17 +159,19 @@ function GraficaCrecimiento({ clave, nombre, unidad, sexo, mesesReferencia, eval
 
   if (!tabla) return null;
   const xs = datos.curvas.map(f => f.x);
+  const ticksX = marcasEje(Math.min(...xs), Math.max(...xs), porTalla ? 5 : enAnios ? 1 : (Math.max(...xs) - Math.min(...xs) > 30 ? 6 : 3));
   const etiquetaX = porTalla ? (mesesReferencia < 24 ? 'Longitud (cm)' : 'Talla (cm)') : enAnios ? 'Edad (años)' : 'Edad (meses)';
 
   return (
     <div className="pac-grafica" style={{ width: '100%', height: 340 }}>
       <ResponsiveContainer>
-        <ComposedChart margin={{ top: 10, right: 34, left: 0, bottom: 18 }}>
+        <ComposedChart margin={{ top: 22, right: 46, left: 0, bottom: 18 }}>
           <CartesianGrid stroke="#f3eced" />
           <XAxis
             type="number"
             dataKey="x"
             domain={[Math.min(...xs), Math.max(...xs)]}
+            ticks={ticksX}
             tick={{ fontSize: 11, fill: '#8a8280' }}
             label={{ value: etiquetaX, position: 'insideBottom', offset: -10, fontSize: 11, fill: '#8a8280' }}
             allowDuplicatedCategory={false}
@@ -188,7 +196,6 @@ function GraficaCrecimiento({ clave, nombre, unidad, sexo, mesesReferencia, eval
               activeDot={false}
               isAnimationActive={false}
               name={ETIQUETA_DE[k]}
-              label={<EtiquetaFinal total={datos.curvas.length} texto={ETIQUETA_DE[k]} color={COLORES_DE[k]} />}
             />
           ))}
           <Scatter
@@ -200,16 +207,84 @@ function GraficaCrecimiento({ clave, nombre, unidad, sexo, mesesReferencia, eval
             line={{ stroke: COLOR_PACIENTE, strokeWidth: 2 }}
             name="Paciente"
             isAnimationActive={false}
-          />
+          >
+            <LabelList
+              dataKey="paciente"
+              content={<ValorPunto total={datos.puntos.length} unidad={unidad} />}
+            />
+          </Scatter>
+          <EtiquetasCurvas ultima={datos.curvas.at(-1)} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-function EtiquetaFinal({ x, y, index, total, texto, color }) {
-  if (index !== total - 1) return null;
-  return <text x={x + 4} y={y + 3} fontSize={10} fill={color}>{texto}</text>;
+/**
+ * Escribe el puntaje Z de cada curva (+3 ... -3) a la derecha de la gráfica.
+ * Si dos etiquetas quedan muy juntas, las separa para que no se encimen.
+ */
+function EtiquetasCurvas({ ultima }) {
+  const area = usePlotArea();
+  const dominio = useYAxisDomain();
+  if (!area || !ultima || !Array.isArray(dominio)) return null;
+  const [min, max] = dominio.map(Number);
+  if (!(max > min)) return null;
+
+  const SEPARACION = 14;
+  const etiquetas = Object.keys(ETIQUETA_DE)
+    .map(k => ({ k, y: area.y + area.height - ((ultima[k] - min) / (max - min)) * area.height }))
+    .sort((a, b) => a.y - b.y);
+  // De arriba hacia abajo: cada etiqueta queda al menos SEPARACION debajo de la anterior
+  for (let i = 1; i < etiquetas.length; i++) {
+    etiquetas[i].yTexto = Math.max(etiquetas[i].y, (etiquetas[i - 1].yTexto ?? etiquetas[i - 1].y) + SEPARACION);
+  }
+  etiquetas[0].yTexto = etiquetas[0].y;
+  // Si la última se salió por abajo, se suben todas lo necesario
+  const limite = area.y + area.height + 6;
+  const exceso = etiquetas.at(-1).yTexto - limite;
+  if (exceso > 0) etiquetas.forEach(e => { e.yTexto -= exceso; });
+
+  const x = area.x + area.width;
+  return (
+    <g className="curvas-etiquetas" aria-hidden="true">
+      {etiquetas.map(({ k, y, yTexto }) => (
+        <g key={k}>
+          <line x1={x} y1={y} x2={x + 6} y2={yTexto} stroke={COLORES_DE[k]} strokeWidth={1} />
+          <text
+            x={x + 8}
+            y={yTexto + 4}
+            fontSize={12}
+            fontWeight={700}
+            fill={TEXTO_DE[k]}
+          >
+            {ETIQUETA_DE[k]}
+          </text>
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Valor del paciente escrito sobre su punto (todos si son pocos; si no, solo el último). */
+function ValorPunto({ x, y, value, index, total, unidad }) {
+  if (value == null || x == null) return null;
+  if (total > 6 && index !== total - 1) return null;
+  return (
+    <text
+      x={x}
+      y={y - 10}
+      textAnchor="middle"
+      fontSize={12}
+      fontWeight={700}
+      fill={COLOR_PACIENTE}
+      stroke="#fff"
+      strokeWidth={3}
+      paintOrder="stroke"
+    >
+      {value} {unidad === 'kg/m²' ? '' : unidad}
+    </text>
+  );
 }
 
 function TooltipCrecimiento({ active, payload, nombre, unidad, etiquetaX }) {
@@ -225,6 +300,13 @@ function TooltipCrecimiento({ active, payload, nombre, unidad, etiquetaX }) {
       <div>Puntaje Z: {d.z > 0 ? '+' : ''}{d.z}</div>
     </div>
   );
+}
+
+/** Marcas redondas del eje X (múltiplos de "paso" dentro del rango). */
+function marcasEje(min, max, paso) {
+  const marcas = [];
+  for (let v = Math.ceil(min / paso) * paso; v <= max + 1e-9; v += paso) marcas.push(Math.round(v * 100) / 100);
+  return marcas;
 }
 
 function describirEdad(meses) {

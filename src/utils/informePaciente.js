@@ -291,31 +291,35 @@ export async function generarInformePaciente({ paciente, controles = [], planes 
 
 // =================== Gráficas dibujadas a mano ===================
 
-function marco(doc, { x, y, w, h, titulo }) {
+function marco(doc, { x, y, w, h, titulo, espacioDerecha = 2 }) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(...GRIS);
   doc.text(titulo, x, y + 3);
-  return { x: x + 10, y: y + 6, w: w - 12, h: h - 14 };
+  return { x: x + 10, y: y + 8, w: w - 10 - espacioDerecha, h: h - 16 };
 }
 
-function ejes(doc, area, xMin, xMax, yMin, yMax, etiquetaX) {
+function pasoRedondo(rango, divisiones) {
+  const bruto = rango / divisiones;
+  const base = 10 ** Math.floor(Math.log10(bruto));
+  return [1, 2, 2.5, 5, 10].map(m => m * base).find(p => p >= bruto) || bruto;
+}
+
+function ejes(doc, area, xMin, xMax, yMin, yMax, etiquetaX, pasoX = null) {
   doc.setDrawColor(225, 218, 220);
   doc.setLineWidth(0.15);
   doc.setFontSize(6.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(...GRIS_CLARO);
-  const pasosY = 5;
-  for (let i = 0; i <= pasosY; i++) {
-    const v = yMin + ((yMax - yMin) * i) / pasosY;
-    const py = area.y + area.h - (area.h * i) / pasosY;
+  const pasoY = pasoRedondo(yMax - yMin, 5);
+  for (let v = Math.ceil(yMin / pasoY) * pasoY; v <= yMax + 1e-9; v += pasoY) {
+    const py = area.y + area.h - ((v - yMin) / (yMax - yMin)) * area.h;
     doc.line(area.x, py, area.x + area.w, py);
-    doc.text(String(redondear(v, v < 10 ? 1 : 0)), area.x - 1.5, py + 1, { align: 'right' });
+    doc.text(String(redondear(v, 1)), area.x - 1.5, py + 1, { align: 'right' });
   }
-  const pasosX = 6;
-  for (let i = 0; i <= pasosX; i++) {
-    const v = xMin + ((xMax - xMin) * i) / pasosX;
-    const px = area.x + (area.w * i) / pasosX;
+  const paso = pasoX || pasoRedondo(xMax - xMin, 6);
+  for (let v = Math.ceil(xMin / paso) * paso; v <= xMax + 1e-9; v += paso) {
+    const px = area.x + ((v - xMin) / (xMax - xMin)) * area.w;
     doc.text(String(redondear(v, 1)), px, area.y + area.h + 3.5, { align: 'center' });
   }
   doc.text(etiquetaX, area.x + area.w / 2, area.y + area.h + 7, { align: 'center' });
@@ -352,9 +356,9 @@ function dibujarEvolucion(doc, { x, y, w, h, controles }) {
   doc.setLineWidth(0.15);
   doc.setFontSize(6.5);
   doc.setTextColor(...GRIS_CLARO);
-  for (let i = 0; i <= 4; i++) {
-    const v = yMin + ((yMax - yMin) * i) / 4;
-    const py = area.y + area.h - (area.h * i) / 4;
+  const pasoY = pasoRedondo(yMax - yMin, 4);
+  for (let v = Math.ceil(yMin / pasoY) * pasoY; v <= yMax + 1e-9; v += pasoY) {
+    const py = area.y + area.h - ((v - yMin) / (yMax - yMin)) * area.h;
     doc.line(area.x, py, area.x + area.w, py);
     doc.text(String(redondear(v, 1)), area.x - 1.5, py + 1, { align: 'right' });
   }
@@ -383,6 +387,12 @@ function dibujarEvolucion(doc, { x, y, w, h, controles }) {
   });
   doc.setFont('helvetica', 'normal');
 }
+
+const TEXTO_DE = {
+  'z-3': [142, 36, 51], 'z-2': [168, 73, 47], 'z-1': [109, 101, 98], z0: [36, 97, 79],
+  z1: [109, 101, 98], z2: [168, 73, 47], z3: [142, 36, 51]
+};
+const NOMBRE_DE = { 'z-3': '-3', 'z-2': '-2', 'z-1': '-1', z0: '0', z1: '+1', z2: '+2', z3: '+3' };
 
 const COLORES_DE = {
   'z-3': [178, 58, 72], 'z-2': [224, 122, 95], 'z-1': [201, 193, 191], z0: [62, 142, 120],
@@ -413,8 +423,9 @@ function dibujarCurva(doc, { x, y, w, h, clave, nombre, unidad, sexo, mesesRef, 
   const yMin = Math.floor(Math.min(...valores));
   const yMax = Math.ceil(Math.max(...valores));
 
-  const area = marco(doc, { x, y, w, h, titulo: `${nombre} (${unidad})` });
-  ejes(doc, area, xMin, xMax, yMin, yMax, porTalla ? (mesesRef < 24 ? 'Longitud (cm)' : 'Talla (cm)') : enAnios ? 'Edad (años)' : 'Edad (meses)');
+  const area = marco(doc, { x, y, w, h, titulo: `${nombre} (${unidad})`, espacioDerecha: 9 });
+  ejes(doc, area, xMin, xMax, yMin, yMax, porTalla ? (mesesRef < 24 ? 'Longitud (cm)' : 'Talla (cm)') : enAnios ? 'Edad (años)' : 'Edad (meses)',
+    porTalla ? 5 : enAnios ? 2 : (xMax - xMin > 30 ? 6 : 3));
   const a = escala(area, xMin, xMax, yMin, yMax);
 
   Object.keys(COLORES_DE).forEach(k => {
@@ -423,11 +434,27 @@ function dibujarCurva(doc, { x, y, w, h, clave, nombre, unidad, sexo, mesesRef, 
     if (k === 'z-1' || k === 'z1') doc.setLineDashPattern([1, 1], 0);
     polilinea(doc, curvas.map(f => a(f.x, f[k])));
     doc.setLineDashPattern([], 0);
-    const fin = a(curvas.at(-1).x, curvas.at(-1)[k]);
-    doc.setFontSize(5.5);
-    doc.setTextColor(...COLORES_DE[k]);
-    doc.text(k === 'z0' ? '0' : k.replace('z', ''), fin[0] + 0.8, fin[1] + 0.8);
   });
+
+  // Puntaje Z de cada curva a la derecha, separados para que no se encimen
+  const SEPARACION = 3.2;
+  const etiquetas = Object.keys(COLORES_DE)
+    .map(k => ({ k, y: a(curvas.at(-1).x, curvas.at(-1)[k])[1] }))
+    .sort((p, q) => p.y - q.y);
+  etiquetas.forEach((e, i) => { e.yTexto = i === 0 ? e.y : Math.max(e.y, etiquetas[i - 1].yTexto + SEPARACION); });
+  const exceso = etiquetas.at(-1).yTexto - (area.y + area.h + 1.5);
+  if (exceso > 0) etiquetas.forEach(e => { e.yTexto -= exceso; });
+  const xFin = area.x + area.w;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  etiquetas.forEach(({ k, y: yLinea, yTexto }) => {
+    doc.setDrawColor(...COLORES_DE[k]);
+    doc.setLineWidth(0.2);
+    doc.line(xFin, yLinea, xFin + 1.5, yTexto);
+    doc.setTextColor(...TEXTO_DE[k]);
+    doc.text(NOMBRE_DE[k], xFin + 2, yTexto + 1);
+  });
+  doc.setFont('helvetica', 'normal');
 
   if (puntos.length) {
     const pts = puntos.sort((p, q) => p[0] - q[0]).map(p => a(p[0], p[1]));
@@ -435,5 +462,21 @@ function dibujarCurva(doc, { x, y, w, h, clave, nombre, unidad, sexo, mesesRef, 
     doc.setLineWidth(0.5);
     polilinea(doc, pts);
     pts.forEach(p => { doc.setFillColor(...ROSA); doc.circle(p[0], p[1], 0.9, 'F'); });
+    // Valor del paciente sobre cada punto (si son muchos, solo el último)
+    const ordenados = [...puntos].sort((p, q) => p[0] - q[0]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    ordenados.forEach((p, i) => {
+      if (ordenados.length > 6 && i !== ordenados.length - 1) return;
+      const texto = `${p[1]}${unidad === 'kg/m²' ? '' : ` ${unidad}`}`;
+      const [px, py] = pts[i];
+      // Fondo blanco detrás del número para que se lea sobre las líneas
+      const ancho = doc.getTextWidth(texto) + 1.4;
+      doc.setFillColor(255, 255, 255);
+      doc.rect(px - ancho / 2, py - 5.3, ancho, 3.3, 'F');
+      doc.setTextColor(...ROSA);
+      doc.text(texto, px, py - 2.8, { align: 'center' });
+    });
+    doc.setFont('helvetica', 'normal');
   }
 }
