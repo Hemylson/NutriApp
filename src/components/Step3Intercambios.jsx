@@ -227,10 +227,12 @@ const Step3Intercambios = ({
   const renderSugerencia = (categoriaKey, compacto = false) => {
     const sugerencia = sugerencias[categoriaKey];
     if (!sugerencia) return null;
-    const cubierta = sugerencia.valor <= 0;
+    // Se sugiere en intercambios enteros (sin decimales)
+    const redondeado = Math.round(sugerencia.valor);
+    const cubierta = redondeado <= 0;
     const texto = cubierta
       ? 'Meta ya cubierta'
-      : `Sugerido: ${sugerencia.valor.toFixed(1)}`;
+      : `Sugerido: ${redondeado}`;
     return (
       <div
         title={`Según ${sugerencia.motivo}`}

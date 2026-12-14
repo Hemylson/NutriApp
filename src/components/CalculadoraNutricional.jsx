@@ -41,6 +41,9 @@ const CalculadoraNutricional = () => {
     ger: '',
     factorActividad: '1.2',
     get: '',
+    // GET de la fórmula y calorías escritas a mano para el menú (si las hay)
+    getCalculado: '',
+    kcalManual: '',
     // Paso 2: Macronutrientes
     macros: {
       proteinasPorcentaje: '20',
@@ -154,17 +157,20 @@ const CalculadoraNutricional = () => {
       }
     }
 
+    // Si la nutricionista escribió otras calorías para el menú, esas mandan
+    const manual = parseFloat(formData.kcalManual);
     const nuevos = {
       pesoIdeal: ideal > 0 ? ideal.toFixed(1) : '',
       pesoAjustado: ajustado > 0 ? ajustado.toFixed(1) : '',
       ger,
-      get
+      getCalculado: get,
+      get: manual > 0 ? String(Math.round(manual)) : get
     };
     if (Object.keys(nuevos).some(k => formData[k] !== nuevos[k])) {
       setFormData(prev => ({ ...prev, ...nuevos }));
     }
   }, [formData.genero, formData.peso, formData.talla, formData.edad, formData.metodoPesoIdeal, formData.imcDeseado,
-      formData.metodoEnergia, formData.pesoParaEnergia, formData.kcalPorKg, formData.factorActividad]);
+      formData.metodoEnergia, formData.pesoParaEnergia, formData.kcalPorKg, formData.factorActividad, formData.kcalManual]);
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -219,7 +225,8 @@ const CalculadoraNutricional = () => {
       edad: edad != null ? String(edad) : prev.edad,
       peso: ultimo?.peso != null ? String(ultimo.peso) : prev.peso,
       pesoLibras: ultimo?.peso != null ? (ultimo.peso * 2.20462).toFixed(1) : prev.pesoLibras,
-      talla: ultimo?.talla != null ? String(ultimo.talla) : prev.talla
+      talla: ultimo?.talla != null ? String(ultimo.talla) : prev.talla,
+      kcalManual: '' // otro paciente: vuelve a las calorías calculadas
     }));
   };
 
@@ -257,6 +264,7 @@ const CalculadoraNutricional = () => {
       metodoEnergia: 'harrisRevisada',
       pesoParaEnergia: 'actual',
       imcDeseado: '',
+      kcalManual: '',
       ...calculo.formData
     }));
     setCurrentStep(5);
@@ -287,6 +295,48 @@ const CalculadoraNutricional = () => {
       abrirCalculo(calculo);
     }
   }, [calculos, idCalculoInicial, calculoInicialAbierto]);
+
+  // Calorías que se usarán para el menú (pasos 2 a 5)
+  const renderKcalMenu = () => {
+    const calculado = parseInt(formData.getCalculado) || 0;
+    const manual = parseFloat(formData.kcalManual) > 0;
+    const actual = parseInt(formData.get) || calculado;
+    const ajustar = (delta) => {
+      const valor = Math.max(800, actual + delta);
+      handleInputChange('kcalManual', valor === calculado ? '' : String(valor));
+    };
+    return (
+      <div className={`kcal-menu ${manual ? 'kcal-menu-manual' : ''}`}>
+        <label className="form-label" htmlFor="kcal-menu">Calorías para el menú</label>
+        <div className="kcal-menu-fila">
+          <button type="button" onClick={() => ajustar(-100)} aria-label="Restar 100 kcal">-100</button>
+          <input
+            id="kcal-menu"
+            type="number"
+            min="500"
+            step="50"
+            inputMode="numeric"
+            className="form-input"
+            value={manual ? formData.kcalManual : (calculado || '')}
+            placeholder={calculado ? String(calculado) : ''}
+            onChange={(e) => handleInputChange('kcalManual', e.target.value === String(calculado) ? '' : e.target.value)}
+          />
+          <span className="kcal-menu-unidad">kcal/día</span>
+          <button type="button" onClick={() => ajustar(100)} aria-label="Sumar 100 kcal">+100</button>
+        </div>
+        <div className="kcal-menu-nota">
+          {manual ? (
+            <>
+              Calculado por la fórmula: {calculado} kcal ({actual - calculado > 0 ? '+' : ''}{actual - calculado} kcal).{' '}
+              <button type="button" className="kcal-menu-restaurar" onClick={() => handleInputChange('kcalManual', '')}>
+                Usar el calculado
+              </button>
+            </>
+          ) : 'Es el GET calculado. Puedes escribir otro valor, por ejemplo para un déficit.'}
+        </div>
+      </div>
+    );
+  };
 
   const renderHistorial = () => {
     const lista = formData.idPaciente
@@ -721,14 +771,14 @@ const CalculadoraNutricional = () => {
                   )}
 
                   {/* GET */}
-                  {formData.get && (
+                  {(formData.get || formData.getCalculado) && (
                     <div className="result-card get-card">
                       <div className="result-header">
                         <h4 className="result-title">GET</h4>
                         <span className="result-description">Gasto Energético Total</span>
                       </div>
                       <div className="result-value primary">
-                        <span className="value-number">{formData.get}</span>
+                        <span className="value-number">{formData.getCalculado || formData.get}</span>
                         <span className="value-unit">kcal/día</span>
                       </div>
                       <div className="get-note">
@@ -738,6 +788,9 @@ const CalculadoraNutricional = () => {
                       </div>
                     </div>
                   )}
+
+                  {/* Calorías para el menú: se pueden cambiar a mano */}
+                  {(formData.get || formData.getCalculado) && renderKcalMenu()}
                 </div>
               </>
             )}
@@ -1171,6 +1224,54 @@ const CalculadoraNutricional = () => {
           text-align: center;
         }
 
+        .kcal-menu {
+          grid-column: 1 / -1;
+          padding: 1rem;
+          border: 2px dashed #d9c2cc;
+          border-radius: 12px;
+          background: #fff;
+        }
+        .kcal-menu-manual {
+          border-style: solid;
+          border-color: var(--cheery, #EB92A3);
+          background: #fff7f9;
+        }
+        .kcal-menu-fila {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+        }
+        .kcal-menu-fila input {
+          width: 8rem;
+          font-size: 1.15rem;
+          font-weight: 700;
+          text-align: center;
+        }
+        .kcal-menu-fila button {
+          padding: 0.45rem 0.7rem;
+          border: 1px solid #d9c2cc;
+          border-radius: 8px;
+          background: #fff;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .kcal-menu-fila button:hover { background: #fbeef2; }
+        .kcal-menu-unidad { font-weight: 600; color: #6d6562; }
+        .kcal-menu-nota {
+          margin-top: 0.5rem;
+          font-size: 0.82rem;
+          color: #6d6562;
+        }
+        .kcal-menu-restaurar {
+          border: none;
+          background: none;
+          padding: 0;
+          color: #c2536c;
+          font-weight: 700;
+          text-decoration: underline;
+          cursor: pointer;
+        }
         .get-note {
           margin-top: 0.75rem;
           font-size: 0.8rem;
