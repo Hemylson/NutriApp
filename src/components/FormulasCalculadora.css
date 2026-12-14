@@ -1,0 +1,115 @@
+/* Selección de fórmulas en la calculadora */
+.formula-select {
+  margin-top: 0.3rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #e6dcdf;
+  border-radius: 8px;
+  background: #fff;
+  color: #6D6562;
+  font: inherit;
+  font-size: 0.82rem;
+  max-width: 100%;
+}
+
+.formula-detalle {
+  margin: 0.4rem 0 0;
+  font-size: 0.78rem;
+  color: #8a8280;
+  line-height: 1.35;
+}
+
+.formula-aviso {
+  margin: 0.4rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: #fff4de;
+  color: #7a5a1e;
+  font-size: 0.82rem;
+}
+
+.formula-imc-deseado {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: #6D6562;
+}
+.formula-imc-deseado input {
+  width: 5rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #e6dcdf;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.formulas-energia {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid #f1e4e8;
+  background: #fffafb;
+}
+
+.formulas-fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.8rem;
+}
+
+.formula-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #6D6562;
+}
+.formula-campo select {
+  padding: 0.6rem 0.75rem;
+  border: 2px solid #f1e4e8;
+  border-radius: 12px;
+  background: #fff;
+  color: #6D6562;
+  font: inherit;
+  font-weight: 400;
+}
+.formula-campo select:focus,
+.formula-select:focus { outline: none; border-color: #EB92A3; }
+
+.formula-kcalkg { margin-top: 0.8rem; }
+
+.formula-objetivos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.5rem;
+}
+.formula-objetivo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.7rem;
+  border: 2px solid #f1e4e8;
+  border-radius: 12px;
+  background: #fff;
+  color: #6D6562;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.formula-objetivo small { font-weight: 400; color: #8a8280; font-size: 0.75rem; }
+.formula-objetivo.activo { border-color: #EB92A3; background: #fdf2f5; }
+
+.formula-rango {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.7rem;
+  font-size: 0.9rem;
+  color: #6D6562;
+}
+.formula-rango input[type="range"] { width: 100%; accent-color: #EB92A3; }
+.formula-rango-limites { display: flex; justify-content: space-between; font-size: 0.75rem; color: #9a918f; }

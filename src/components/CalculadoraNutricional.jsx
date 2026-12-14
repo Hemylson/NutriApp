@@ -8,8 +8,15 @@ import Step5ResumenNutricional from './Step5ResumenNutricional.jsx';
 import { collection, getDocs, onSnapshot, orderBy, query, limit } from 'firebase/firestore';
 import { db, ESPACIO_ID } from '../firebase/config';
 import { calcularEdad } from './pacientes/utilidades';
+import { clasificarIMCPorEdad } from '../utils/criteriosClinicos';
 import { guardarCalculo, eliminarCalculo, rutaCalculos, describirCalculo, fechaCalculo } from '../utils/calculos';
+import {
+  METODOS_PESO_IDEAL, METODOS_ENERGIA, OBJETIVOS_KCAL_KG, PREFERENCIAS_INICIALES,
+  pesoIdeal as calcularPesoIdeal, pesoAjustado as calcularPesoAjustado,
+  gastoEnergeticoReposo, imcDeseadoPorDefecto, leerPreferencias, guardarPreferencias
+} from '../utils/formulasEnergia';
 import './HistorialCalculos.css';
+import './FormulasCalculadora.css';
 const CalculadoraNutricional = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [pacientes, setPacientes] = useState([]);
@@ -27,6 +34,9 @@ const CalculadoraNutricional = () => {
     imc: '',
     pesoIdeal: '',
     pesoAjustado: '',
+    // Fórmulas elegidas
+    ...PREFERENCIAS_INICIALES,
+    imcDeseado: '',
     // Gasto energético
     ger: '',
     factorActividad: '1.2',
@@ -83,12 +93,15 @@ const CalculadoraNutricional = () => {
 ];
 
   // Función para obtener la clasificación del IMC
+  // Adulto (18 a 59) y adulto mayor (60 o más) según la guía MINSAL; menores de 19: curvas OMS
   const getIMCClassification = (imc) => {
     const imcValue = parseFloat(imc);
-    if (imcValue < 18.5) return { text: 'Bajo peso', color: '#8CAFCF' };
-    if (imcValue < 25) return { text: 'Peso normal', color: '#A8CFC2' };
-    if (imcValue < 30) return { text: 'Sobrepeso', color: '#F0BCC9' };
-    return { text: 'Obesidad', color: '#EB92A3' };
+    const edad = parseFloat(formData.edad);
+    if (edad > 0 && edad < 19) return { text: 'Menor de 19 años: evaluar con IMC para la edad (curvas OMS)', color: '#8CAFCF' };
+    const c = clasificarIMCPorEdad(imcValue, edad > 0 ? edad : null);
+    if (!c) return null;
+    const colores = { bajo1: '#8CAFCF', normal: '#A8CFC2', alto1: '#F0BCC9', alto2: '#EB92A3' };
+    return { text: c.referencia === 'adulto mayor' ? `${c.texto} (adulto mayor)` : c.texto, color: colores[c.nivel] || '#A8CFC2' };
   };
 
   // Cálculo automático del IMC
@@ -106,71 +119,52 @@ const CalculadoraNutricional = () => {
     }
   }, [formData.peso, formData.talla]);
 
-  // Cálculo automático del peso ideal (Fórmula de Broca modificada)
+  // Fórmulas elegidas la última vez en este dispositivo
   useEffect(() => {
-    if (formData.talla && formData.genero) {
-      const tallaNum = parseFloat(formData.talla);
-      if (tallaNum > 0) {
-        let pesoIdeal;
-        if (formData.genero === 'masculino') {
-          pesoIdeal = ((tallaNum - 100) * 0.9).toFixed(1);
-        } else {
-          pesoIdeal = ((tallaNum - 100) * 0.85).toFixed(1);
-        }
-        if (formData.pesoIdeal !== pesoIdeal) {
-          setFormData(prev => ({ ...prev, pesoIdeal }));
-        }
-      }
-    }
-  }, [formData.talla, formData.genero]);
+    const preferencias = leerPreferencias();
+    setFormData(prev => ({ ...prev, ...preferencias }));
+  }, []);
 
-  // Cálculo automático del peso ajustado
-  useEffect(() => {
-    if (formData.peso && formData.pesoIdeal) {
-      const pesoNum = parseFloat(formData.peso);
-      const pesoIdealNum = parseFloat(formData.pesoIdeal);
-      if (pesoNum > 0 && pesoIdealNum > 0) {
-        const pesoAjustado = (pesoIdealNum + ((pesoNum - pesoIdealNum) * 0.25)).toFixed(1);
-        if (formData.pesoAjustado !== pesoAjustado) {
-          setFormData(prev => ({ ...prev, pesoAjustado }));
-        }
-      }
-    }
-  }, [formData.peso, formData.pesoIdeal]);
+  const cambiarFormula = (campo, valor) => {
+    setFormData(prev => {
+      const nuevo = { ...prev, [campo]: valor };
+      guardarPreferencias(nuevo);
+      return nuevo;
+    });
+  };
 
-  // Cálculo automático del GER (Ecuación de Harris-Benedict revisada)
+  // Cálculo automático de peso ideal, peso ajustado, GER y GET con las fórmulas elegidas
   useEffect(() => {
-    if (formData.peso && formData.talla && formData.edad && formData.genero) {
-      const peso = parseFloat(formData.peso);
-      const talla = parseFloat(formData.talla);
-      const edad = parseFloat(formData.edad);
-      if (peso > 0 && talla > 0 && edad > 0) {
-        let ger;
-        if (formData.genero === 'masculino') {
-          ger = (88.362 + (13.397 * peso) + (4.799 * talla) - (5.677 * edad)).toFixed(0);
-        } else {
-          ger = (447.593 + (9.247 * peso) + (3.098 * talla) - (4.330 * edad)).toFixed(0);
-        }
-        if (formData.ger !== ger) {
-          setFormData(prev => ({ ...prev, ger }));
-        }
-      }
-    }
-  }, [formData.peso, formData.talla, formData.edad, formData.genero]);
+    const { genero, peso, talla, edad, metodoPesoIdeal, imcDeseado, metodoEnergia, pesoParaEnergia, kcalPorKg, factorActividad } = formData;
+    const ideal = calcularPesoIdeal({ metodo: metodoPesoIdeal, genero, talla, edad, imcDeseado });
+    const ajustado = calcularPesoAjustado({ peso, pesoIdeal: ideal, genero });
+    const pesoEnergia = pesoParaEnergia === 'ideal' ? ideal : pesoParaEnergia === 'ajustado' ? ajustado : parseFloat(peso);
 
-  // Cálculo automático del GET
-  useEffect(() => {
-    if (formData.ger && formData.factorActividad) {
-      const gerNum = parseFloat(formData.ger);
-      const factor = parseFloat(formData.factorActividad);
-      if (gerNum > 0 && factor > 0) {
-        const get = (gerNum * factor).toFixed(0);
-        if (formData.get !== get) {
-          setFormData(prev => ({ ...prev, get }));
-        }
+    let ger = '';
+    let get = '';
+    if (metodoEnergia === 'kcalKg') {
+      const factor = parseFloat(kcalPorKg);
+      if (pesoEnergia > 0 && factor > 0) get = (pesoEnergia * factor).toFixed(0);
+    } else {
+      const reposo = gastoEnergeticoReposo({ metodo: metodoEnergia, genero, peso: pesoEnergia, talla, edad });
+      if (reposo > 0) {
+        ger = reposo.toFixed(0);
+        const factor = parseFloat(factorActividad);
+        if (factor > 0) get = (reposo * factor).toFixed(0);
       }
     }
-  }, [formData.ger, formData.factorActividad]);
+
+    const nuevos = {
+      pesoIdeal: ideal > 0 ? ideal.toFixed(1) : '',
+      pesoAjustado: ajustado > 0 ? ajustado.toFixed(1) : '',
+      ger,
+      get
+    };
+    if (Object.keys(nuevos).some(k => formData[k] !== nuevos[k])) {
+      setFormData(prev => ({ ...prev, ...nuevos }));
+    }
+  }, [formData.genero, formData.peso, formData.talla, formData.edad, formData.metodoPesoIdeal, formData.imcDeseado,
+      formData.metodoEnergia, formData.pesoParaEnergia, formData.kcalPorKg, formData.factorActividad]);
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -256,7 +250,15 @@ const CalculadoraNutricional = () => {
   const abrirCalculo = (calculo) => {
     if (!calculo?.formData) return;
     idCalculoRef.current = calculo.id;
-    setFormData(prev => ({ ...prev, ...calculo.formData }));
+    // Los cálculos guardados antes de poder elegir fórmula usaban Broca y Harris-Benedict revisada
+    setFormData(prev => ({
+      ...prev,
+      metodoPesoIdeal: 'broca',
+      metodoEnergia: 'harrisRevisada',
+      pesoParaEnergia: 'actual',
+      imcDeseado: '',
+      ...calculo.formData
+    }));
     setCurrentStep(5);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -369,6 +371,80 @@ const CalculadoraNutricional = () => {
 
   const isStep1Valid = () => {
     return formData.genero && formData.peso && formData.talla && formData.edad && formData.get;
+  };
+
+  const pesoUsadoTexto = () => {
+    const p = formData.pesoParaEnergia === 'ideal' ? formData.pesoIdeal
+      : formData.pesoParaEnergia === 'ajustado' ? formData.pesoAjustado : formData.peso;
+    const nombre = formData.pesoParaEnergia === 'ideal' ? 'peso ideal' : formData.pesoParaEnergia === 'ajustado' ? 'peso ajustado' : 'peso actual';
+    return `${p || '—'} kg (${nombre})`;
+  };
+
+  const renderFormulasEnergia = () => {
+    const metodo = METODOS_ENERGIA.find(m => m.id === formData.metodoEnergia) || METODOS_ENERGIA[0];
+    const edad = parseFloat(formData.edad);
+    const imc = parseFloat(formData.imc);
+    const kcalKg = parseFloat(formData.kcalPorKg) || 0;
+    return (
+      <div className="formulas-energia">
+        <div className="formulas-fila">
+          <label className="formula-campo">
+            <span>Fórmula</span>
+            <select value={formData.metodoEnergia} onChange={(e) => cambiarFormula('metodoEnergia', e.target.value)}>
+              {METODOS_ENERGIA.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+            </select>
+          </label>
+          <label className="formula-campo">
+            <span>Peso para el cálculo</span>
+            <select value={formData.pesoParaEnergia} onChange={(e) => cambiarFormula('pesoParaEnergia', e.target.value)}>
+              <option value="actual">Peso actual{formData.peso ? ` (${formData.peso} kg)` : ''}</option>
+              <option value="ideal">Peso ideal{formData.pesoIdeal ? ` (${formData.pesoIdeal} kg)` : ''}</option>
+              <option value="ajustado">Peso ajustado{formData.pesoAjustado ? ` (${formData.pesoAjustado} kg)` : ''}</option>
+            </select>
+          </label>
+        </div>
+        <p className="formula-detalle">{metodo.detalle}</p>
+        {edad < 18 && formData.metodoEnergia !== 'schofield' && (
+          <p className="formula-aviso">Paciente menor de 18 años: la guía recomienda Schofield.</p>
+        )}
+        {imc >= 30 && formData.pesoParaEnergia === 'actual' && (
+          <p className="formula-aviso">IMC de 30 o más: considere usar el peso ajustado.</p>
+        )}
+        {formData.metodoEnergia === 'kcalKg' && (
+          <div className="formula-kcalkg">
+            <div className="formula-objetivos">
+              {OBJETIVOS_KCAL_KG.map(o => {
+                const activo = kcalKg >= o.rango[0] && kcalKg <= o.rango[1];
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    className={`formula-objetivo ${activo ? 'activo' : ''}`}
+                    onClick={() => cambiarFormula('kcalPorKg', String(Math.round((o.rango[0] + o.rango[1]) / 2)))}
+                  >
+                    {o.nombre}
+                    <small>{o.rango[0]} a {o.rango[1]} kcal/kg</small>
+                  </button>
+                );
+              })}
+            </div>
+            <label className="formula-rango">
+              <span><strong>{formData.kcalPorKg} kcal/kg</strong></span>
+              <input
+                type="range"
+                min="20"
+                max="35"
+                step="0.5"
+                value={kcalKg || 27}
+                onChange={(e) => cambiarFormula('kcalPorKg', e.target.value)}
+                aria-label="Kilocalorías por kilo"
+              />
+              <span className="formula-rango-limites"><span>20</span><span>35</span></span>
+            </label>
+          </div>
+        )}
+      </div>
+    );
   };
 
   const renderResultCard = (title, value, unit, description, className = '') => {
@@ -553,12 +629,34 @@ const CalculadoraNutricional = () => {
                 <div className="result-card">
                   <div className="result-header">
                     <h4 className="result-title">Peso Ideal</h4>
-                    <span className="result-description">Fórmula de Broca</span>
+                    <select
+                      className="formula-select"
+                      value={formData.metodoPesoIdeal}
+                      onChange={(e) => cambiarFormula('metodoPesoIdeal', e.target.value)}
+                      aria-label="Fórmula de peso ideal"
+                    >
+                      {METODOS_PESO_IDEAL.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+                    </select>
                   </div>
                   <div className="result-value">
                     <span className="value-number">{formData.pesoIdeal}</span>
                     <span className="value-unit">kg</span>
                   </div>
+                  {formData.metodoPesoIdeal === 'imc' && (
+                    <label className="formula-imc-deseado">
+                      IMC deseado (20 a 24)
+                      <input
+                        type="number"
+                        min="20"
+                        max="24"
+                        step="0.5"
+                        value={formData.imcDeseado}
+                        placeholder={String(imcDeseadoPorDefecto(formData.genero))}
+                        onChange={(e) => handleInputChange('imcDeseado', e.target.value)}
+                      />
+                    </label>
+                  )}
+                  <p className="formula-detalle">{METODOS_PESO_IDEAL.find(m => m.id === formData.metodoPesoIdeal)?.detalle}</p>
                 </div>
               )}
 
@@ -578,16 +676,18 @@ const CalculadoraNutricional = () => {
             </div>
 
             {/* Gasto Energético */}
-            {(formData.ger || formData.get) && (
+            {formData.genero && formData.peso && formData.talla && (
               <>
                 <div className="section-header energy-header">
                   <Activity className="w-6 h-6" />
                   <h3 className="section-title">Gasto Energético</h3>
                 </div>
 
+                {renderFormulasEnergia()}
+
                 <div className="results-grid">
                   {/* GER */}
-                  {formData.ger && (
+                  {formData.metodoEnergia !== 'kcalKg' && formData.ger && (
                     <div className="result-card energy-card">
                       <div className="result-header">
                         <h4 className="result-title">GER</h4>
@@ -601,6 +701,7 @@ const CalculadoraNutricional = () => {
                   )}
 
                   {/* Factor de Actividad */}
+                  {formData.metodoEnergia !== 'kcalKg' && (
                   <div className="form-group activity-selector">
                     <label className="form-label">
                       Factor de Actividad Física
@@ -617,6 +718,7 @@ const CalculadoraNutricional = () => {
                       <option value="1.9">1.9 - Extremadamente activo (ejercicio intenso)</option>
                     </select>
                   </div>
+                  )}
 
                   {/* GET */}
                   {formData.get && (
@@ -630,7 +732,9 @@ const CalculadoraNutricional = () => {
                         <span className="value-unit">kcal/día</span>
                       </div>
                       <div className="get-note">
-                        Tu requerimiento calórico diario
+                        {formData.metodoEnergia === 'kcalKg'
+                          ? `${formData.kcalPorKg} kcal/kg × ${pesoUsadoTexto()}`
+                          : `GER × ${formData.factorActividad} (${METODOS_ENERGIA.find(m => m.id === formData.metodoEnergia)?.nombre})`}
                       </div>
                     </div>
                   )}

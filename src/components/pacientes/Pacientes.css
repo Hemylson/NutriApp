@@ -469,3 +469,132 @@
 .pac-accion-pdf { border-color: #C9A35A; color: #A9822F; }
 .pac-accion-pdf:hover { background: #fbf4e6; }
 .pac-accion:disabled { opacity: 0.6; cursor: wait; }
+
+/* Grupos o condiciones del paciente */
+.pac-grupos { flex-wrap: wrap; }
+.pac-grupos .pac-opcion { flex: 1 1 180px; font-size: 0.88rem; }
+.pac-sugerencia { font-weight: 400; color: #8a8280; font-size: 0.8rem; }
+
+.pac-campo select {
+  padding: 0.7rem 0.85rem;
+  border: 2px solid #f1e4e8;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 400;
+  color: #6D6562;
+  background: #fff;
+  font-family: inherit;
+  width: 100%;
+}
+.pac-campo select:focus { outline: none; border-color: #EB92A3; }
+
+.pac-grupo-datos {
+  margin: 0;
+  padding: 1rem 1.1rem 1.2rem;
+  border: 1px solid rgba(235, 146, 163, 0.3);
+  border-radius: 16px;
+  background: #fffafb;
+}
+.pac-grupo-datos legend {
+  padding: 0 0.4rem;
+  font-weight: 700;
+  color: #C2536C;
+  font-size: 0.9rem;
+}
+.pac-grupo-datos .pac-nota { margin: 0 0 0.8rem; }
+
+/* Etiquetas de grupo */
+.pac-etiquetas { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+.pac-etiqueta {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #eef6f3;
+  color: #2f6f5d;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* Evaluación por grupo */
+.pac-eval-indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.pac-eval-indicador {
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid #f1e4e8;
+  background: #fff;
+}
+.pac-eval-indicador h4 { margin: 0 0 0.3rem; font-size: 0.85rem; color: #8a8280; font-weight: 600; }
+.pac-eval-valor { font-size: 1.2rem; font-weight: 800; color: #6D6562; }
+.pac-eval-z { font-size: 0.85rem; color: #8a8280; margin-left: 0.3rem; }
+.pac-eval-clasif {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.nivel-normal { background: #e5f3ee; color: #2f6f5d; }
+.nivel-alerta { background: #fff4de; color: #7a5a1e; }
+.nivel-alto1, .nivel-bajo1 { background: #fde9d9; color: #9a4b16; }
+.nivel-alto2, .nivel-bajo2 { background: #fbe0e5; color: #a3324b; }
+
+.pac-eval-pestanas { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0.8rem; }
+.pac-eval-pestana {
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid #f1e4e8;
+  background: #fff;
+  color: #6D6562;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pac-eval-pestana.activa { background: #EB92A3; border-color: #EB92A3; color: #fff; }
+
+.pac-rangos { display: grid; gap: 0.9rem; }
+.pac-rango {
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid #f1e4e8;
+  background: #fff;
+}
+.pac-rango-cabecera { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-size: 0.88rem; color: #6D6562; }
+.pac-rango-cabecera strong { color: #6D6562; }
+.pac-rango-total { font-weight: 800; color: #C2536C; }
+.pac-rango input[type="range"] { width: 100%; accent-color: #EB92A3; margin: 0.5rem 0 0.1rem; }
+.pac-rango-limites { display: flex; justify-content: space-between; font-size: 0.75rem; color: #9a918f; }
+.pac-rango small { display: block; margin-top: 0.3rem; color: #8a8280; }
+.pac-lista-simple { margin: 0.5rem 0 0; padding-left: 1.1rem; color: #6D6562; font-size: 0.88rem; }
+.pac-lista-simple li { margin-bottom: 0.25rem; }
+.pac-grafica-nota { font-size: 0.78rem; color: #9a918f; margin: 0.3rem 0 0; }
+
+.pac-input-peso {
+  width: 100%;
+  margin-top: 0.2rem;
+  padding: 0.5rem 0.7rem;
+  border: 2px solid #f1e4e8;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #6D6562;
+  box-sizing: border-box;
+}
+.pac-input-peso:focus { outline: none; border-color: #EB92A3; }
+
+.pac-tooltip {
+  padding: 0.5rem 0.7rem;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: #6D6562;
+  box-shadow: 0 4px 14px rgba(109, 101, 98, 0.12);
+}

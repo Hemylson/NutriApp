@@ -9,10 +9,13 @@ import {
 } from 'recharts';
 import { db, esperarEscritura } from '../../firebase/config';
 import {
-  hoyISO, calcularEdad, calcularIMC, clasificarIMC, formatearFecha,
+  hoyISO, calcularEdad, calcularIMC, formatearFecha,
   controlMasReciente, compararControles, resumenControl
 } from './utilidades';
 import { exportarPlanGuardado, contarPreparaciones } from '../../utils/planes';
+import { clasificarIMCPorEdad, nombreGrupo } from '../../utils/criteriosClinicos';
+import { edadEnMeses } from '../../utils/crecimiento';
+import EvaluacionGrupos from './EvaluacionGrupos';
 import { rutaCalculos, describirCalculo, fechaCalculo } from '../../utils/calculos';
 
 const COLOR_PESO = '#C2536C';
@@ -73,6 +76,16 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
     }
   };
 
+  // Clasificación del IMC según la edad en la fecha del control
+  // (en menores de 19 años se usa el IMC para la edad del panel de crecimiento)
+  const textoIMC = (imc, fecha = hoyISO()) => {
+    if (imc == null) return '';
+    const meses = edadEnMeses(paciente.fechaNacimiento, fecha);
+    if (meses != null && meses < 229) return 'ver IMC para la edad';
+    const c = clasificarIMCPorEdad(imc, calcularEdad(paciente.fechaNacimiento, fecha));
+    return c ? (c.referencia === 'adulto mayor' ? `${c.texto} (adulto mayor)` : c.texto) : '';
+  };
+
   const ultimo = controles.at(-1) || null;
   const primero = controles[0] || null;
   const edad = calcularEdad(paciente.fechaNacimiento);
@@ -124,6 +137,11 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
                 paciente.telefono ? `Tel. ${paciente.telefono}` : null]
                 .filter(Boolean).join(' · ') || 'Sin datos personales'}
             </p>
+            {paciente.grupos?.length > 0 && (
+              <div className="pac-etiquetas">
+                {paciente.grupos.map(g => <span key={g} className="pac-etiqueta">{nombreGrupo(g)}</span>)}
+              </div>
+            )}
             {paciente.diagnostico && <p className="pac-detalle-diagnostico">{paciente.diagnostico}</p>}
             {paciente.notas && <p className="pac-detalle-notas">{paciente.notas}</p>}
           </div>
@@ -139,7 +157,7 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
         <div className="pac-indicadores">
           <Indicador titulo="Peso actual" valor={ultimo?.peso != null ? `${ultimo.peso} kg` : '—'} />
           <Indicador titulo="Talla" valor={ultimo?.talla != null ? `${ultimo.talla} cm` : '—'} />
-          <Indicador titulo="IMC" valor={ultimo?.imc != null ? ultimo.imc : '—'} detalle={ultimo?.imc != null ? clasificarIMC(ultimo.imc) : ''} />
+          <Indicador titulo="IMC" valor={ultimo?.imc != null ? ultimo.imc : '—'} detalle={ultimo?.imc != null ? textoIMC(ultimo.imc, ultimo.fecha) : ''} />
           <Indicador
             titulo="Cambio de peso"
             valor={cambioPeso != null ? `${cambioPeso > 0 ? '+' : ''}${cambioPeso} kg` : '—'}
@@ -149,7 +167,10 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
       </section>
 
       {/* Nuevo control */}
-      <FormularioControl ultimo={ultimo} onGuardar={agregarControl} />
+      <FormularioControl ultimo={ultimo} onGuardar={agregarControl} textoIMC={textoIMC} />
+
+      {/* Evaluación según el grupo (crecimiento, embarazo, renal) */}
+      <EvaluacionGrupos paciente={paciente} controles={controles} />
 
       {/* Evolución */}
       <section className="pac-panel">
@@ -189,7 +210,7 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
                     <td>{formatearFecha(c.fecha)}</td>
                     <td>{c.peso ?? '—'}</td>
                     <td>{c.talla ?? '—'}</td>
-                    <td>{c.imc != null ? <>{c.imc} <small>{clasificarIMC(c.imc)}</small></> : '—'}</td>
+                    <td>{c.imc != null ? <>{c.imc} <small>{textoIMC(c.imc, c.fecha)}</small></> : '—'}</td>
                     <td>{c.cintura ?? '—'}</td>
                     <td className="pac-tabla-notas">{c.notas || ''}</td>
                     <td>
@@ -305,7 +326,7 @@ function Grafica({ titulo, datos, campo, color, unidad }) {
   );
 }
 
-function FormularioControl({ ultimo, onGuardar }) {
+function FormularioControl({ ultimo, onGuardar, textoIMC }) {
   const [fecha, setFecha] = useState(hoyISO());
   const [peso, setPeso] = useState('');
   const [talla, setTalla] = useState('');
@@ -371,7 +392,7 @@ function FormularioControl({ ultimo, onGuardar }) {
         </label>
         <div className="pac-campo">
           <span>IMC</span>
-          <div className="pac-imc-calculado">{imc != null ? <>{imc} <small>{clasificarIMC(imc)}</small></> : '—'}</div>
+          <div className="pac-imc-calculado">{imc != null ? <>{imc} <small>{textoIMC(imc, fecha)}</small></> : '—'}</div>
         </div>
         <label className="pac-campo pac-campo-ancho">
           <span>Notas</span>
