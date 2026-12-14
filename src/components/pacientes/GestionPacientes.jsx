@@ -5,7 +5,7 @@ import {
   writeBatch, getDocs, Timestamp
 } from 'firebase/firestore';
 import { ArrowLeft, Plus, Search, Users } from 'lucide-react';
-import { db, esperarEscritura, ESPACIO_ID } from '../../firebase/config';
+import { db, escucharEnVivo, esperarEscritura, ESPACIO_ID } from '../../firebase/config';
 import FormularioPaciente from './FormularioPaciente.jsx';
 import DetallePaciente from './DetallePaciente.jsx';
 import { calcularEdad, formatearFecha } from './utilidades';
@@ -20,6 +20,7 @@ const rutaPacientes = (espacio) => collection(db, 'usuarios', espacio, 'paciente
 export default function GestionPacientes({ idUsuario = ESPACIO_ID }) {
   const [pacientes, setPacientes] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const [vista, setVista] = useState('lista'); // 'lista' | 'nuevo' | 'editar' | 'detalle'
   const [idSeleccionado, setIdSeleccionado] = useState(null);
@@ -27,12 +28,12 @@ export default function GestionPacientes({ idUsuario = ESPACIO_ID }) {
   // Lista de pacientes en tiempo real
   useEffect(() => {
     const q = query(rutaPacientes(idUsuario), orderBy('nombre', 'asc'));
-    return onSnapshot(q, (snapshot) => {
+    return escucharEnVivo(q, (snapshot) => {
       setPacientes(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
       setCargando(false);
     }, (error) => {
-      console.error('Error al cargar pacientes:', error);
-      setCargando(false);
+      setErrorCarga(error);
+      if (error) setCargando(false);
     });
   }, [idUsuario]);
 
@@ -156,6 +157,11 @@ export default function GestionPacientes({ idUsuario = ESPACIO_ID }) {
         />
       </div>
 
+      {errorCarga && (
+        <div className="aviso-copia-local" role="status">
+          No se pudo conectar con la base de datos ({errorCarga.code || 'error'}). Se muestra lo guardado en este dispositivo y se reintentará solo.
+        </div>
+      )}
       {cargando ? (
         <div className="pac-vacio">Cargando pacientes...</div>
       ) : filtrados.length === 0 ? (

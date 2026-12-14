@@ -202,3 +202,13 @@
 .sesion-sync-ok { color: #3E8E78; }
 
 .sesion-sync-girando { animation: sesion-girar 1s linear infinite; }
+
+/* Aviso cuando se muestra la copia del dispositivo por un error de conexión */
+.aviso-copia-local {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: #FFF4DE;
+  color: #7a5a1e;
+  font-size: 0.9rem;
+}

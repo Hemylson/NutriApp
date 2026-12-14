@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { User, Calculator, ChevronRight, Activity } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { User, Calculator, ChevronRight, Activity, History, Trash2, FolderOpen } from 'lucide-react';
 import Step2IDMA from './Step2IDMA';
 import Step3Intercambios from './Step3Intercambios';
 // 1. Importa el paso 4
@@ -8,6 +8,8 @@ import Step5ResumenNutricional from './Step5ResumenNutricional.jsx';
 import { collection, getDocs, onSnapshot, orderBy, query, limit } from 'firebase/firestore';
 import { db, ESPACIO_ID } from '../firebase/config';
 import { calcularEdad } from './pacientes/utilidades';
+import { guardarCalculo, eliminarCalculo, rutaCalculos, describirCalculo, fechaCalculo } from '../utils/calculos';
+import './HistorialCalculos.css';
 const CalculadoraNutricional = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [pacientes, setPacientes] = useState([]);
@@ -227,6 +229,107 @@ const CalculadoraNutricional = () => {
     }));
   };
 
+  // ===== Historial de cálculos =====
+  const [calculos, setCalculos] = useState([]);
+  const [verTodoHistorial, setVerTodoHistorial] = useState(false);
+  const idCalculoRef = useRef(null); // cálculo abierto o ya guardado en esta sesión
+
+  useEffect(() => {
+    const q = query(rutaCalculos(), orderBy('creadoEn', 'desc'));
+    return onSnapshot(q,
+      (snap) => setCalculos(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+      (error) => console.error('Error al cargar el historial de cálculos:', error)
+    );
+  }, []);
+
+  const guardarEnHistorial = useCallback(async (nombrePaciente, totales) => {
+    const id = await guardarCalculo({
+      formData,
+      nombrePaciente,
+      totales,
+      idExistente: idCalculoRef.current
+    });
+    idCalculoRef.current = id;
+    return id;
+  }, [formData]);
+
+  const abrirCalculo = (calculo) => {
+    if (!calculo?.formData) return;
+    idCalculoRef.current = calculo.id;
+    setFormData(prev => ({ ...prev, ...calculo.formData }));
+    setCurrentStep(5);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const borrarCalculo = async (calculo) => {
+    if (!confirm(`¿Eliminar el cálculo de "${calculo.nombrePaciente || 'Sin nombre'}" del ${fechaCalculo(calculo)}?`)) return;
+    try {
+      await eliminarCalculo(calculo.id);
+      if (idCalculoRef.current === calculo.id) idCalculoRef.current = null;
+    } catch (error) {
+      console.error('Error al eliminar el cálculo:', error);
+      alert('No se pudo eliminar el cálculo.');
+    }
+  };
+
+  // Abrir un cálculo desde la dirección (?calculo=ID), p. ej. desde la ficha del paciente
+  const [idCalculoInicial] = useState(() =>
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('calculo') : null
+  );
+  const [calculoInicialAbierto, setCalculoInicialAbierto] = useState(false);
+  useEffect(() => {
+    if (!idCalculoInicial || calculoInicialAbierto) return;
+    const calculo = calculos.find(c => c.id === idCalculoInicial);
+    if (calculo) {
+      setCalculoInicialAbierto(true);
+      abrirCalculo(calculo);
+    }
+  }, [calculos, idCalculoInicial, calculoInicialAbierto]);
+
+  const renderHistorial = () => {
+    const lista = formData.idPaciente
+      ? calculos.filter(c => c.idPaciente === formData.idPaciente)
+      : calculos;
+    if (calculos.length === 0) return null;
+    const visibles = verTodoHistorial ? lista : lista.slice(0, 4);
+
+    return (
+      <div className="historial-calculos">
+        <div className="historial-cabecera">
+          <h3><History size={18} /> Historial de cálculos</h3>
+          <span>
+            {formData.idPaciente ? `${lista.length} de ${formData.nombrePaciente || 'este paciente'}` : `${lista.length} guardados`}
+          </span>
+        </div>
+        {lista.length === 0 ? (
+          <p className="historial-vacio">Este paciente aún no tiene cálculos guardados.</p>
+        ) : (
+          <ul>
+            {visibles.map(c => (
+              <li key={c.id}>
+                <div className="historial-textos">
+                  <strong>{c.nombrePaciente || 'Sin nombre'}</strong>
+                  <small>{fechaCalculo(c)}{describirCalculo(c) ? ` · ${describirCalculo(c)}` : ''}</small>
+                </div>
+                <button type="button" className="historial-abrir" onClick={() => abrirCalculo(c)}>
+                  <FolderOpen size={15} /> Abrir
+                </button>
+                <button type="button" className="historial-borrar" onClick={() => borrarCalculo(c)} title="Eliminar del historial" aria-label="Eliminar del historial">
+                  <Trash2 size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {lista.length > 4 && (
+          <button type="button" className="historial-mas" onClick={() => setVerTodoHistorial(v => !v)}>
+            {verTodoHistorial ? 'Ver menos' : `Ver los ${lista.length}`}
+          </button>
+        )}
+      </div>
+    );
+  };
+
   const handlePesoChange = (value, unit) => {
     if (unit === 'kg') {
       const kg = parseFloat(value) || '';
@@ -297,6 +400,8 @@ const CalculadoraNutricional = () => {
           <h2 className="step-title">Calculadora Nutricional</h2>
           <p className="step-subtitle">Ingresa tu información para calcular tus necesidades energéticas</p>
         </div>
+
+        {renderHistorial()}
 
         <div className="form-grid">
           {/* Paciente */}
@@ -592,6 +697,7 @@ const CalculadoraNutricional = () => {
         <Step5ResumenNutricional
           formData={formData}
           onPrev={prevStep}
+          guardarEnHistorial={guardarEnHistorial}
           onFinish={() => {
             // Aquí puedes manejar la finalización del proceso
             console.log('Plan nutricional completado');

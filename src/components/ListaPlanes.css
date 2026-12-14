@@ -755,3 +755,42 @@
     font-size: 1.1rem;
   }
 }
+/* Descargar PDF sin abrir el plan */
+.plan-actions { flex-wrap: wrap; }
+.plan-actions .btn-action { padding: 0.625rem 0.6rem; min-width: 0; }
+
+.btn-export {
+  border-color: #C9A35A;
+  color: #A9822F;
+}
+
+.btn-export:hover:not(:disabled) {
+  background: #C9A35A;
+  color: var(--white);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-soft);
+}
+
+.btn-export-modal {
+  background: #C9A35A;
+  color: var(--white);
+}
+
+.btn-export-modal:hover:not(:disabled) {
+  background: #A9822F;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+}
+
+.btn-action:disabled,
+.btn-modal:disabled { opacity: 0.6; cursor: wait; }
+
+.prep-preview + .prep-preview {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed rgba(109, 101, 98, 0.2);
+}
+
+@media (max-width: 640px) {
+  .modal-footer { flex-direction: column; }
+}

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   collection, doc, onSnapshot, query, orderBy, where, setDoc, updateDoc, deleteDoc, Timestamp
 } from 'firebase/firestore';
-import { Edit, Trash2, Calculator, ClipboardList, Plus } from 'lucide-react';
+import { Edit, Trash2, Calculator, ClipboardList, Plus, Eye, Download, History } from 'lucide-react';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip
 } from 'recharts';
@@ -12,6 +12,8 @@ import {
   hoyISO, calcularEdad, calcularIMC, clasificarIMC, formatearFecha,
   controlMasReciente, compararControles, resumenControl
 } from './utilidades';
+import { exportarPlanGuardado, contarPreparaciones } from '../../utils/planes';
+import { rutaCalculos, describirCalculo, fechaCalculo } from '../../utils/calculos';
 
 const COLOR_PESO = '#C2536C';
 const COLOR_IMC = '#3E8E78';
@@ -44,6 +46,32 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
       (error) => console.error('Error al cargar planes del paciente:', error)
     );
   }, [idUsuario, paciente.id]);
+
+  // Cálculos nutricionales guardados de este paciente
+  const [calculos, setCalculos] = useState([]);
+  useEffect(() => {
+    const q = query(rutaCalculos(idUsuario), where('idPaciente', '==', paciente.id));
+    return onSnapshot(q,
+      (snap) => setCalculos(
+        snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.creadoEn?.toMillis?.() || 0) - (a.creadoEn?.toMillis?.() || 0))
+      ),
+      (error) => console.error('Error al cargar cálculos del paciente:', error)
+    );
+  }, [idUsuario, paciente.id]);
+
+  const [exportandoId, setExportandoId] = useState(null);
+  const exportarPlan = async (plan) => {
+    setExportandoId(plan.id);
+    try {
+      await exportarPlanGuardado(plan);
+    } catch (error) {
+      console.error('Error al exportar:', error);
+      alert('Error al exportar el plan a PDF');
+    } finally {
+      setExportandoId(null);
+    }
+  };
 
   const ultimo = controles.at(-1) || null;
   const primero = controles[0] || null;
@@ -187,17 +215,51 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
         ) : (
           <ul className="pac-planes">
             {planes.map(plan => (
-              <li key={plan.id}>
-                <span>{plan.nombrePaciente}</span>
-                <small>
-                  {plan.creadoEn?.toDate ? plan.creadoEn.toDate().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
-                  {plan.tiemposComida?.length ? ` · ${plan.tiemposComida.length} tiempos de comida` : ''}
-                </small>
+              <li key={plan.id} className="pac-item-con-acciones">
+                <div className="pac-item-textos">
+                  <span>{plan.nombrePaciente}</span>
+                  <small>
+                    {plan.creadoEn?.toDate ? plan.creadoEn.toDate().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
+                    {plan.tiemposComida?.length ? ` · ${plan.tiemposComida.length} tiempos de comida` : ''}
+                    {` · ${contarPreparaciones(plan.gridPlan)} preparaciones`}
+                  </small>
+                </div>
+                <div className="pac-item-acciones">
+                  <a className="pac-accion" href={`/gestionar-planes/?plan=${plan.id}&accion=ver`}><Eye size={15} /> Ver</a>
+                  <a className="pac-accion" href={`/gestionar-planes/?plan=${plan.id}&accion=editar`}><Edit size={15} /> Editar</a>
+                  <button className="pac-accion pac-accion-pdf" onClick={() => exportarPlan(plan)} disabled={exportandoId === plan.id}>
+                    <Download size={15} /> {exportandoId === plan.id ? '...' : 'PDF'}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         )}
         <a className="pac-enlace" href="/gestionar-planes">Ir a Mis Planes →</a>
+      </section>
+
+      {/* Cálculos nutricionales guardados */}
+      <section className="pac-panel">
+        <h2 className="pac-panel-titulo"><History size={20} /> Cálculos nutricionales ({calculos.length})</h2>
+        {calculos.length === 0 ? (
+          <p className="pac-nota">
+            Aún no hay cálculos guardados. En la calculadora, usa "Guardar en historial" o "Crear Plan de Alimentación".
+          </p>
+        ) : (
+          <ul className="pac-planes">
+            {calculos.map(calculo => (
+              <li key={calculo.id} className="pac-item-con-acciones">
+                <div className="pac-item-textos">
+                  <span>{fechaCalculo(calculo)}</span>
+                  <small>{describirCalculo(calculo) || 'Sin resultados'}</small>
+                </div>
+                <div className="pac-item-acciones">
+                  <a className="pac-accion" href={`/calculadora/?calculo=${calculo.id}`}><Eye size={15} /> Abrir</a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

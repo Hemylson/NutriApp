@@ -1969,3 +1969,17 @@ html {
   }
 }
 }
+
+/* Guardar el cálculo en el historial */
+.nav-button.guardar-historial {
+  background: var(--white);
+  color: #3E8E78;
+  border: 2px solid #A8CFC2;
+  box-shadow: none;
+}
+.nav-button.guardar-historial:disabled { opacity: 0.6; cursor: wait; }
+
+@media (max-width: 640px) {
+  .navigation-buttons { flex-wrap: wrap; }
+  .navigation-buttons .nav-button { flex: 1 1 100%; justify-content: center; }
+}

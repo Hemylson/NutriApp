@@ -148,8 +148,8 @@ const Step3Intercambios = ({
       bgColor: 'rgba(227, 192, 207, 0.1)',
       subcategorias: {
         magra: 'Carne Magra',
-        mediana: 'Carne Semigorda',
-        alta: 'Carnes Gordas'
+        mediana: 'Carne Semigrasa',
+        alta: 'Carnes Grasas'
       }
     },
     grasas: { 

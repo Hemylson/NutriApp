@@ -5,7 +5,8 @@ import { db, esperarEscritura, ESPACIO_ID } from '../firebase/config';
 import { Calendar, Clock, Plus, X, Save, Search, ChefHat, Download } from 'lucide-react';
 import { TIEMPOS_COMIDA, INTERCAMBIOS_NUTRICIONALES, VALORES_INTERCAMBIO } from '../utils/constantes';
 import './PlanificadorMenu.css';
-import { generarPDFProfesional } from '../utils/pdfGenerator'; 
+import { generarPDFProfesional } from '../utils/pdfGenerator';
+import { prepsDeCelda, todasLasPreparaciones, limpiarParaFirestore } from '../utils/planes';
 
 /**
  * Planificador de menú - Asigna preparaciones a tiempos de comida
@@ -15,13 +16,10 @@ export default function PlanificadorMenu({
   planEditar = null,
   onGuardado,
   onCancelar,
-  datosNutricionales = null // Datos desde la calculadora
+  datosNutricionales: datosDeCalculadora = null // Datos desde la calculadora
 }) {
-  // 🔍 DEBUG: Verificar qué llega
-  console.log('=== PLANIFICADOR RECIBIÓ ===');
-  console.log('datosNutricionales:', datosNutricionales);
-  console.log('intercambios:', datosNutricionales?.intercambios);
-  console.log('===========================');
+  // Al editar, se usan los datos de la calculadora guardados con el plan
+  const datosNutricionales = datosDeCalculadora || planEditar?.datosNutricionales || null;
 
   // Estados del plan
   const [nombrePaciente, setNombrePaciente] = useState('');
@@ -130,14 +128,17 @@ export default function PlanificadorMenu({
    * Inicializa el grid del plan
    */
   useEffect(() => {
-    const nuevoGrid = {};
-    tiemposSeleccionados.forEach(tiempo => {
-      nuevoGrid[tiempo] = {};
-      for (let i = 1; i <= numOpciones; i++) {
-        nuevoGrid[tiempo][i] = null;
-      }
+    // Conserva lo ya asignado (por ejemplo, al abrir un plan para editarlo)
+    setGridPlan(prev => {
+      const nuevoGrid = {};
+      tiemposSeleccionados.forEach(tiempo => {
+        nuevoGrid[tiempo] = {};
+        for (let i = 1; i <= numOpciones; i++) {
+          nuevoGrid[tiempo][i] = prepsDeCelda(prev[tiempo]?.[i]);
+        }
+      });
+      return nuevoGrid;
     });
-    setGridPlan(nuevoGrid);
   }, [tiemposSeleccionados, numOpciones]);
 
   /**
@@ -175,18 +176,16 @@ export default function PlanificadorMenu({
     };
 
     // Recorrer todo el grid del plan
-    Object.values(gridPlan).forEach(tiempoData => {
-      Object.values(tiempoData).forEach(prep => {
-        if (prep && prep.intercambios) {
-          // Sumar intercambios de cada preparación
-          Object.entries(prep.intercambios).forEach(([key, value]) => {
-            const cantidad = parseFloat(value) || 0;
-            if (cantidad > 0 && totales.hasOwnProperty(key)) {
-              totales[key] += cantidad;
-            }
-          });
-        }
-      });
+    todasLasPreparaciones(gridPlan).forEach(prep => {
+      if (prep && prep.intercambios) {
+        // Sumar intercambios de cada preparación
+        Object.entries(prep.intercambios).forEach(([key, value]) => {
+          const cantidad = parseFloat(value) || 0;
+          if (cantidad > 0 && totales.hasOwnProperty(key)) {
+            totales[key] += cantidad;
+          }
+        });
+      }
     });
 
     return totales;
@@ -272,21 +271,19 @@ export default function PlanificadorMenu({
     };
 
     // Recorrer el plan y sumar
-    Object.values(gridPlan).forEach(tiempoData => {
-      Object.values(tiempoData).forEach(prep => {
-        if (prep && prep.intercambios) {
-          Object.entries(prep.intercambios).forEach(([key, value]) => {
-            const cantidad = parseFloat(value) || 0;
-            if (cantidad > 0 && valoresPorIntercambio[key]) {
-              const valores = valoresPorIntercambio[key];
-              totalCalorias += valores.kcal * cantidad;
-              totalProteinas += valores.prot * cantidad;
-              totalCarbohidratos += valores.carbs * cantidad;
-              totalGrasas += valores.grasas * cantidad;
-            }
-          });
-        }
-      });
+    todasLasPreparaciones(gridPlan).forEach(prep => {
+      if (prep && prep.intercambios) {
+        Object.entries(prep.intercambios).forEach(([key, value]) => {
+          const cantidad = parseFloat(value) || 0;
+          if (cantidad > 0 && valoresPorIntercambio[key]) {
+            const valores = valoresPorIntercambio[key];
+            totalCalorias += valores.kcal * cantidad;
+            totalProteinas += valores.prot * cantidad;
+            totalCarbohidratos += valores.carbs * cantidad;
+            totalGrasas += valores.grasas * cantidad;
+          }
+        });
+      }
     });
 
     return {
@@ -347,7 +344,7 @@ export default function PlanificadorMenu({
       ...prev,
       [celdaActiva.tiempo]: {
         ...prev[celdaActiva.tiempo],
-        [celdaActiva.opcion]: preparacion
+        [celdaActiva.opcion]: [...prepsDeCelda(prev[celdaActiva.tiempo]?.[celdaActiva.opcion]), preparacion]
       }
     }));
 
@@ -358,12 +355,12 @@ export default function PlanificadorMenu({
   /**
    * Remueve una preparación de una celda
    */
-  const removerPreparacion = (tiempo, opcion) => {
+  const removerPreparacion = (tiempo, opcion, indice) => {
     setGridPlan(prev => ({
       ...prev,
       [tiempo]: {
         ...prev[tiempo],
-        [opcion]: null
+        [opcion]: prepsDeCelda(prev[tiempo]?.[opcion]).filter((_, i) => i !== indice)
       }
     }));
   };
@@ -385,7 +382,8 @@ export default function PlanificadorMenu({
         idPaciente: idPaciente || null,
         tiemposComida: tiemposSeleccionados,
         numOpciones,
-        gridPlan,
+        gridPlan: limpiarParaFirestore(gridPlan),
+        datosNutricionales: limpiarParaFirestore(datosNutricionales),
         actualizadoEn: Timestamp.now()
       };
 
@@ -706,7 +704,7 @@ export default function PlanificadorMenu({
           )}
 
           {/* Resumen de Macronutrientes del Plan */}
-          {datosNutricionales && (macrosDelPlan.calorias > 0 || Object.keys(gridPlan).some(t => Object.values(gridPlan[t]).some(p => p))) && (
+          {datosNutricionales && (macrosDelPlan.calorias > 0 || todasLasPreparaciones(gridPlan).length > 0) && (
             <div className="resumen-macros-card">
               <h3 className="resumen-macros-title">
                 Resumen Nutricional del Plan
@@ -902,15 +900,15 @@ export default function PlanificadorMenu({
                   </td>
                   {Array.from({ length: numOpciones }, (_, i) => {
                     const opcion = i + 1;
-                    const prep = gridPlan[tiempo]?.[opcion];
-                    
+                    const preps = prepsDeCelda(gridPlan[tiempo]?.[opcion]);
+
                     return (
                       <td key={opcion} className="cell-preparacion">
-                        {prep ? (
-                          <div className="prep-asignada">
+                        {preps.map((prep, indice) => (
+                          <div key={`${prep.id || prep.nombre}-${indice}`} className="prep-asignada">
                             <div className="prep-nombre">{prep.nombre}</div>
                             <div className="prep-info">
-                              {prep.ingredientes.length} ingredientes
+                              {prep.ingredientes?.length || 0} ingredientes
                             </div>
                             {prep.intercambios && Object.values(prep.intercambios).some(val => val > 0) && (
                               <div className="prep-intercambios">
@@ -919,7 +917,7 @@ export default function PlanificadorMenu({
                                   .map(([key, value]) => {
                                     const intercambio = INTERCAMBIOS_NUTRICIONALES.find(i => i.id === key);
                                     return intercambio ? (
-                                      <span 
+                                      <span
                                         key={key}
                                         className="intercambio-badge-mini"
                                         style={{
@@ -935,22 +933,21 @@ export default function PlanificadorMenu({
                               </div>
                             )}
                             <button
-                              onClick={() => removerPreparacion(tiempo, opcion)}
+                              onClick={() => removerPreparacion(tiempo, opcion, indice)}
                               className="btn-remover"
-                              title="Remover"
+                              title="Quitar esta preparación"
                             >
                               <X className="icon-xs" />
                             </button>
                           </div>
-                        ) : (
-                          <button
-                            onClick={() => abrirSelector(tiempo, opcion)}
-                            className="btn-agregar"
-                          >
-                            <Plus className="icon-sm" />
-                            Agregar
-                          </button>
-                        )}
+                        ))}
+                        <button
+                          onClick={() => abrirSelector(tiempo, opcion)}
+                          className={preps.length ? 'btn-agregar btn-agregar-otra' : 'btn-agregar'}
+                        >
+                          <Plus className="icon-sm" />
+                          {preps.length ? 'Agregar otra' : 'Agregar'}
+                        </button>
                       </td>
                     );
                   })}
@@ -965,7 +962,7 @@ export default function PlanificadorMenu({
       <div className="planificador-actions">
         <button
           onClick={exportarPlanPDF}
-          disabled={exportando || !nombrePaciente.trim() || Object.keys(gridPlan).every(t => Object.values(gridPlan[t]).every(p => !p))}
+          disabled={exportando || !nombrePaciente.trim() || todasLasPreparaciones(gridPlan).length === 0}
           className="btn-exportar-plan"
           title="Exportar plan a archivo de texto"
         >

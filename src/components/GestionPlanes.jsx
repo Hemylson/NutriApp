@@ -14,6 +14,13 @@ export default function GestionPlanes({ idUsuario = ESPACIO_ID }) {
   const [planEditar, setPlanEditar] = useState(null);
   const [recargarLista, setRecargarLista] = useState(0);
   const [datosNutricionales, setDatosNutricionales] = useState(null);
+  // Plan indicado en la dirección (?plan=ID&accion=ver|editar), p. ej. desde la ficha del paciente
+  const [abrirPlan] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('plan');
+    return id ? { id, accion: params.get('accion') || 'ver' } : null;
+  });
 
   /**
    * Lee datos nutricionales de localStorage al cargar
@@ -93,6 +100,7 @@ export default function GestionPlanes({ idUsuario = ESPACIO_ID }) {
             idUsuario={idUsuario}
             onEditar={handleEditar}
             onCrear={() => setVista('crear')}
+            abrirPlan={abrirPlan}
           />
         </>
       )}

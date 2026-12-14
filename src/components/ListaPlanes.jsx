@@ -1,16 +1,18 @@
 // src/components/ListaPlanes.jsx
 import { useState, useEffect } from 'react';
 import { collection, onSnapshot, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
-import { db, esperarEscritura, ESPACIO_ID } from '../firebase/config';
-import { Calendar, Trash2, Edit, Eye, X, Clock, User } from 'lucide-react';
+import { db, escucharEnVivo, esperarEscritura, ESPACIO_ID } from '../firebase/config';
+import { Calendar, Trash2, Edit, Eye, X, Clock, User, Download } from 'lucide-react';
+import { contarPreparaciones, celdasConPreparacion, prepsDeCelda, exportarPlanGuardado } from '../utils/planes';
 import './ListaPlanes.css';
 
 /**
  * Componente para listar planes de menú guardados
  */
-export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear }) {
+export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear, abrirPlan = null }) {
   const [planes, setPlanes] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(null);
   const [planSeleccionado, setPlanSeleccionado] = useState(null);
   const [mostrarModal, setMostrarModal] = useState(false);
 
@@ -23,13 +25,12 @@ export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear 
       collection(db, 'usuarios', idUsuario, 'planesPlan'),
       orderBy('creadoEn', 'desc')
     );
-    return onSnapshot(q, (snapshot) => {
+    return escucharEnVivo(q, (snapshot) => {
       setPlanes(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
       setCargando(false);
     }, (error) => {
-      console.error('Error al cargar planes:', error);
-      alert('Error al cargar los planes');
-      setCargando(false);
+      setErrorCarga(error);
+      if (error) setCargando(false);
     });
   }, [idUsuario]);
 
@@ -72,24 +73,40 @@ export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear 
   };
 
   /**
-   * Cuenta las preparaciones asignadas en un plan
-   */
-  const contarPreparaciones = (gridPlan) => {
-    let count = 0;
-    Object.values(gridPlan).forEach(tiempo => {
-      Object.values(tiempo).forEach(prep => {
-        if (prep) count++;
-      });
-    });
-    return count;
-  };
-
-  /**
    * Calcula el total de celdas en el grid
    */
   const totalCeldas = (plan) => {
     return plan.tiemposComida.length * plan.numOpciones;
   };
+
+  /**
+   * Descarga el PDF del plan tal como está guardado
+   */
+  const [exportandoId, setExportandoId] = useState(null);
+  const exportarPlan = async (plan) => {
+    setExportandoId(plan.id);
+    try {
+      await exportarPlanGuardado(plan);
+    } catch (error) {
+      console.error('Error al exportar:', error);
+      alert('Error al exportar el plan a PDF');
+    } finally {
+      setExportandoId(null);
+    }
+  };
+
+  /**
+   * Abre un plan indicado desde fuera (por ejemplo, desde la ficha del paciente)
+   */
+  const [planAbierto, setPlanAbierto] = useState(false);
+  useEffect(() => {
+    if (!abrirPlan?.id || planAbierto || cargando) return;
+    const plan = planes.find(p => p.id === abrirPlan.id);
+    if (!plan) return;
+    setPlanAbierto(true);
+    if (abrirPlan.accion === 'editar' && onEditar) onEditar(plan);
+    else verDetalle(plan);
+  }, [abrirPlan, planes, cargando, planAbierto]);
 
   return (
     <div className="lista-planes-container">
@@ -120,6 +137,11 @@ export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear 
       </div>
 
       {/* Lista de planes */}
+      {errorCarga && (
+        <div className="aviso-copia-local" role="status">
+          No se pudo conectar con la base de datos ({errorCarga.code || 'error'}). Se muestra lo guardado en este dispositivo y se reintentará solo.
+        </div>
+      )}
       {cargando ? (
         <div className="loading-state">
           <div className="loading-spinner-large" />
@@ -134,7 +156,7 @@ export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear 
       ) : (
         <div className="planes-grid">
           {planes.map((plan) => {
-            const preparacionesAsignadas = contarPreparaciones(plan.gridPlan);
+            const preparacionesAsignadas = celdasConPreparacion(plan);
             const totalCeldasPlan = totalCeldas(plan);
             const porcentajeCompletado = Math.round((preparacionesAsignadas / totalCeldasPlan) * 100);
 
@@ -208,6 +230,15 @@ export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear 
                     Ver
                   </button>
                   <button
+                    onClick={() => exportarPlan(plan)}
+                    className="btn-action btn-export"
+                    title="Descargar PDF"
+                    disabled={exportandoId === plan.id}
+                  >
+                    <Download className="icon-sm" />
+                    {exportandoId === plan.id ? '...' : 'PDF'}
+                  </button>
+                  <button
                     onClick={() => onEditar && onEditar(plan)}
                     className="btn-action btn-edit"
                     title="Editar"
@@ -279,19 +310,19 @@ export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear 
                       <div className="opciones-grid">
                         {Array.from({ length: planSeleccionado.numOpciones }, (_, i) => {
                           const opcion = i + 1;
-                          const prep = planSeleccionado.gridPlan[tiempo]?.[opcion];
-                          
+                          const preps = prepsDeCelda(planSeleccionado.gridPlan?.[tiempo]?.[opcion]);
+
                           return (
                             <div key={opcion} className="opcion-cell">
                               <div className="opcion-label">Opción {opcion}</div>
-                              {prep ? (
-                                <div className="prep-preview">
+                              {preps.length ? preps.map((prep, indice) => (
+                                <div key={indice} className="prep-preview">
                                   <div className="prep-preview-nombre">{prep.nombre}</div>
                                   <div className="prep-preview-info">
                                     {prep.ingredientes?.length || 0} ingredientes
                                   </div>
                                 </div>
-                              ) : (
+                              )) : (
                                 <div className="prep-empty">Sin asignar</div>
                               )}
                             </div>
@@ -306,6 +337,14 @@ export default function ListaPlanes({ idUsuario = ESPACIO_ID, onEditar, onCrear 
 
             {/* Footer del modal */}
             <div className="modal-footer">
+              <button
+                onClick={() => exportarPlan(planSeleccionado)}
+                className="btn-modal btn-export-modal"
+                disabled={exportandoId === planSeleccionado.id}
+              >
+                <Download className="icon-sm" />
+                {exportandoId === planSeleccionado.id ? 'Exportando...' : 'Descargar PDF'}
+              </button>
               <button
                 onClick={() => {
                   cerrarModal();

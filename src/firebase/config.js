@@ -4,7 +4,9 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
-  memoryLocalCache
+  memoryLocalCache,
+  onSnapshot,
+  getDocsFromCache
 } from "firebase/firestore";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 
@@ -67,3 +69,62 @@ export const esperarEscritura = (promesa) => {
   }
   return promesa;
 };
+
+
+/**
+ * Escucha una consulta en tiempo real sin dejar la pantalla vacía si falla:
+ * si la escucha da error, muestra la copia guardada en el dispositivo y
+ * vuelve a intentarlo sola (al volver el internet o cada pocos segundos).
+ *
+ * alRecibir(snapshot) recibe los datos; alFallar(error | null) avisa del
+ * error (null cuando se recupera). Devuelve la función para dejar de escuchar.
+ */
+export function escucharEnVivo(consulta, alRecibir, alFallar = () => {}) {
+  let activo = true;
+  let cancelar = () => {};
+  let espera = 3000;
+  let temporizador = null;
+
+  const suscribir = () => {
+    cancelar = onSnapshot(
+      consulta,
+      (snapshot) => { espera = 3000; alFallar(null); alRecibir(snapshot); },
+      async (error) => {
+        console.error(`Error al escuchar datos (${error.code}):`, error);
+        alFallar(error);
+        try {
+          const copia = await getDocsFromCache(consulta);
+          if (activo) alRecibir(copia);
+        } catch (e) {
+          console.error('Tampoco se pudo leer la copia del dispositivo:', e);
+        }
+        reintentar();
+      }
+    );
+  };
+
+  const reintentar = () => {
+    if (!activo) return;
+    clearTimeout(temporizador);
+    if (!navigator.onLine) {
+      window.addEventListener('online', reintentarYa, { once: true });
+      return;
+    }
+    temporizador = setTimeout(reintentarYa, espera);
+    espera = Math.min(espera * 2, 60000);
+  };
+
+  const reintentarYa = () => {
+    if (!activo) return;
+    cancelar();
+    suscribir();
+  };
+
+  suscribir();
+  return () => {
+    activo = false;
+    clearTimeout(temporizador);
+    window.removeEventListener('online', reintentarYa);
+    cancelar();
+  };
+}

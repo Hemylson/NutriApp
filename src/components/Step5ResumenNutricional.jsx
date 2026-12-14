@@ -98,10 +98,9 @@ const Step5ResumenNutricional = ({
     }
   }, 
   onPrev = () => console.log('Previous step'),
-  onFinish = () => console.log('Plan finished')
+  onFinish = () => console.log('Plan finished'),
+  guardarEnHistorial = null // (nombrePaciente, totales) => Promise
 }) => {
-  console.log('Step5 recibió formData:', formData);
-  console.log('formData.intercambios:', formData.intercambios);
   // Estados existentes
   const [activeTab, setActiveTab] = useState('resumen');
   const [copiedText, setCopiedText] = useState('');
@@ -254,8 +253,8 @@ const Step5ResumenNutricional = ({
       },
       proteinas: {
         magra: 'Carne Magra',
-        mediana: 'Carne Semigorda',
-        alta: 'Carnes Gordas'
+        mediana: 'Carne Semigrasa',
+        alta: 'Carnes Grasas'
       },
       grasas: { grasas: 'Grasas' }
     };
@@ -515,7 +514,30 @@ ${Object.entries(mealTimes).map(([mealId, meal]) => {
     setShowTooltip(null);
   }, []);
 
+  const [guardandoCalculo, setGuardandoCalculo] = useState(false);
+  const [calculoGuardado, setCalculoGuardado] = useState(false);
+  const handleGuardarCalculo = useCallback(async () => {
+    if (!guardarEnHistorial) return;
+    setGuardandoCalculo(true);
+    try {
+      await guardarEnHistorial(nombrePaciente, totalesNutricionales);
+      setCalculoGuardado(true);
+      setCopiedText('✅ Cálculo guardado en el historial');
+    } catch (error) {
+      console.error('Error al guardar el cálculo:', error);
+      setCopiedText('No se pudo guardar el cálculo');
+    } finally {
+      setGuardandoCalculo(false);
+      setTimeout(() => setCopiedText(''), 3000);
+    }
+  }, [guardarEnHistorial, nombrePaciente, totalesNutricionales]);
+
   const handleCrearPlan = useCallback(() => {
+    // Queda también en el historial de cálculos
+    if (guardarEnHistorial) {
+      guardarEnHistorial(nombrePaciente, totalesNutricionales)
+        .catch(error => console.error('Error al guardar el cálculo:', error));
+    }
     const datosNutricionales = {
       nombrePaciente: nombrePaciente.trim() || `Paciente (${datosPersonales.edad} años)`,
       idPaciente: formData?.idPaciente || null,
@@ -544,7 +566,7 @@ ${Object.entries(mealTimes).map(([mealId, meal]) => {
     setTimeout(() => {
       window.location.href = '/gestionar-planes';
     }, 500);
-  }, [datosPersonales, totalesNutricionales, macros, nombrePaciente, formData]);
+  }, [datosPersonales, totalesNutricionales, macros, nombrePaciente, formData, guardarEnHistorial]);
   // ↑
 
   // Keyboard shortcuts
@@ -1348,6 +1370,15 @@ ${Object.entries(mealTimes).map(([mealId, meal]) => {
           <ChevronLeft className="nav-icon" />
           Volver
         </button>
+        {guardarEnHistorial && (
+          <button
+            className="nav-button guardar-historial"
+            onClick={handleGuardarCalculo}
+            disabled={guardandoCalculo}
+          >
+            {guardandoCalculo ? 'Guardando...' : calculoGuardado ? '✅ Guardado (actualizar)' : '💾 Guardar en historial'}
+          </button>
+        )}
         <button 
           className="nav-button finish" 
           onClick={handleCrearPlan}

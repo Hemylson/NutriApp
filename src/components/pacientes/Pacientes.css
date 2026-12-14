@@ -442,3 +442,30 @@
   .pac-encabezado .pac-btn-principal { width: 100%; }
   .pac-panel { padding: 1.2rem; }
 }
+
+/* Planes y cálculos con acciones (ver, editar, PDF) */
+.pac-planes li.pac-item-con-acciones { align-items: center; flex-wrap: wrap; }
+.pac-item-textos { display: flex; flex-direction: column; min-width: 0; flex: 1 1 220px; }
+.pac-item-acciones { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+.pac-accion {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid rgba(235, 146, 163, 0.35);
+  border-radius: 999px;
+  background: #fff;
+  color: #6D6562;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.pac-accion:hover { background: #fdf2f5; }
+.pac-accion-pdf { border-color: #C9A35A; color: #A9822F; }
+.pac-accion-pdf:hover { background: #fbf4e6; }
+.pac-accion:disabled { opacity: 0.6; cursor: wait; }

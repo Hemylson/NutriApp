@@ -88,8 +88,8 @@ const Step4DistribucionComidas = ({
         if (data.intercambios > 0) {
           const names = {
             magra: 'Carne Magra',
-            mediana: 'Carne Semigorda',
-            alta: 'Carnes Gordas'
+            mediana: 'Carne Semigrasa',
+            alta: 'Carnes Grasas'
           };
           groups.push({
             id: key,

@@ -1,7 +1,7 @@
 // src/components/ListaPreparaciones.jsx
 import { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, deleteDoc, query, orderBy } from 'firebase/firestore';
-import { db, esperarEscritura, ESPACIO_ID } from '../firebase/config';
+import { db, escucharEnVivo, esperarEscritura, ESPACIO_ID } from '../firebase/config';
 import { Search, Trash2, Edit, Eye, ChefHat, X, Clock, Utensils } from 'lucide-react';
 import './ListaPreparaciones.css';
 
@@ -13,6 +13,7 @@ export default function ListaPreparaciones({ idUsuario = ESPACIO_ID, onEditar, o
   const [preparaciones, setPreparaciones] = useState([]);
   const [preparacionesFiltradas, setPreparacionesFiltradas] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const [preparacionSeleccionada, setPreparacionSeleccionada] = useState(null);
   const [mostrarModal, setMostrarModal] = useState(false);
@@ -26,13 +27,12 @@ export default function ListaPreparaciones({ idUsuario = ESPACIO_ID, onEditar, o
       collection(db, 'usuarios', idUsuario, 'preparaciones'),
       orderBy('creadoEn', 'desc')
     );
-    return onSnapshot(q, (snapshot) => {
+    return escucharEnVivo(q, (snapshot) => {
       setPreparaciones(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
       setCargando(false);
     }, (error) => {
-      console.error('Error al cargar preparaciones:', error);
-      alert('Error al cargar las preparaciones');
-      setCargando(false);
+      setErrorCarga(error);
+      if (error) setCargando(false);
     });
   }, [idUsuario]);
 
@@ -144,6 +144,11 @@ export default function ListaPreparaciones({ idUsuario = ESPACIO_ID, onEditar, o
       </div>
 
       {/* Lista de preparaciones */}
+      {errorCarga && (
+        <div className="aviso-copia-local" role="status">
+          No se pudo conectar con la base de datos ({errorCarga.code || 'error'}). Se muestra lo guardado en este dispositivo y se reintentará solo.
+        </div>
+      )}
       {cargando ? (
         <div className="loading-state">
           <div className="loading-spinner-large" />

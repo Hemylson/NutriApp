@@ -1396,3 +1396,13 @@
     gap: 0.75rem;
   }
 }
+/* Varias preparaciones en un mismo tiempo de comida */
+.cell-preparacion .prep-asignada + .prep-asignada { margin-top: 0.5rem; }
+.cell-preparacion .btn-agregar-otra {
+  margin-top: 0.5rem;
+  min-height: 0;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.cell-preparacion .btn-agregar-otra:hover { opacity: 1; }
