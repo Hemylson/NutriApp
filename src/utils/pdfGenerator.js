@@ -106,7 +106,7 @@ export const generarPDFProfesional = (datosExportacion) => {
         // Agregar ingredientes
         if (prep.ingredientes && prep.ingredientes.length > 0) {
           prep.ingredientes.forEach(ing => {
-            contenido += `${ing.cantidad} ${ing.unidad} ${ing.alimento}\n`;
+            contenido += `${comoFraccion(ing.cantidad)} ${ing.unidad} ${ing.alimento}\n`;
           });
           contenido += '\n';
         }
@@ -137,7 +137,7 @@ export const generarPDFProfesional = (datosExportacion) => {
           Object.entries(prep.intercambios).forEach(([key, value]) => {
             if (value > 0) {
               const sigla = mapeoNombres[key] || key;
-              intercambiosTexto.push(`${sigla}:${value}`);
+              intercambiosTexto.push(`${sigla}:${comoFraccion(value)}`);
             }
           });
           
@@ -338,4 +338,21 @@ function marcarNombres(lineas, nombres) {
     }
   }
   return resultado;
+}
+
+/**
+ * Muestra las cantidades decimales como fracciones de cocina:
+ * 0.5 → 1/2, 1.5 → 1 1/2, 0.25 → 1/4, 0.75 → 3/4, 0.33 → 1/3, 0.67 → 2/3.
+ * Si no es una fracción conocida, deja el número como está.
+ */
+export function comoFraccion(valor) {
+  const numero = typeof valor === 'number' ? valor : parseFloat(String(valor ?? '').replace(',', '.'));
+  if (!Number.isFinite(numero) || String(valor).trim() === '' || /[a-z/]/i.test(String(valor))) return valor ?? '';
+  const entero = Math.floor(numero + 1e-9);
+  const resto = numero - entero;
+  if (resto < 0.01) return String(entero);
+  const fracciones = [[1 / 4, '1/4'], [1 / 3, '1/3'], [1 / 2, '1/2'], [2 / 3, '2/3'], [3 / 4, '3/4']];
+  const encontrada = fracciones.find(([v]) => Math.abs(resto - v) < 0.02);
+  if (!encontrada) return String(valor);
+  return entero > 0 ? `${entero} ${encontrada[1]}` : encontrada[1];
 }
