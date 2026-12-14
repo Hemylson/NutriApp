@@ -3,6 +3,7 @@ import { ESPACIO_ID } from '../firebase/config';
 import { useState } from 'react';
 import FormularioPreparacion from './FormularioPreparacion.jsx';
 import ListaPreparaciones from './ListaPreparaciones.jsx';
+import ImportarPreparaciones from './ImportarPreparaciones.jsx';
 import { ArrowLeft } from 'lucide-react';
 import './GestionPreparaciones.css';
 
@@ -67,7 +68,9 @@ export default function GestionPreparaciones({ idUsuario = ESPACIO_ID }) {
             </button>
           </div>
 
-          <ListaPreparaciones 
+          <ImportarPreparaciones idUsuario={idUsuario} />
+
+          <ListaPreparaciones
             key={recargarLista}
             idUsuario={idUsuario}
             onEditar={handleEditar}
