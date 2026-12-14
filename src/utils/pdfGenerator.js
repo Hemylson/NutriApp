@@ -58,7 +58,7 @@ export const generarPDFProfesional = (datosExportacion) => {
   doc.text(nombreNutricionista, pageWidth - margin, margin + 5, { align: 'right' });
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
-  doc.text('Nutricionista y Dietista', pageWidth - margin, margin + 10, { align: 'right' });
+  doc.text('Nutricionista', pageWidth - margin, margin + 10, { align: 'right' });
 
   // Nombre del paciente (centro)
   doc.setFontSize(14);
@@ -260,7 +260,7 @@ export const generarPDFProfesional = (datosExportacion) => {
   
   doc.setFontSize(7);
   doc.setFont('helvetica', 'normal');
-  doc.text('Nutricionista y Dietista', firmaX + firmaWidth / 2, finalY + 11, { align: 'center' });
+  doc.text('Nutricionista', firmaX + firmaWidth / 2, finalY + 11, { align: 'center' });
   
   if (jvpm) {
     doc.setFontSize(7);
