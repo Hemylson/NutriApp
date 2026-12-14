@@ -1,6 +1,7 @@
 // src/utils/pdfGenerator.js
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { prepsDeCelda } from './planes';
 
 /**
  * Genera un PDF profesional del plan de alimentación
@@ -95,9 +96,8 @@ export const generarPDFProfesional = (datosExportacion) => {
     const row = [tiempo];
     
     for (let i = 1; i <= numOpciones; i++) {
-      const prep = gridPlan[tiempo]?.[i];
-      
-      if (prep) {
+      const preps = prepsDeCelda(gridPlan[tiempo]?.[i]);
+      const textos = preps.map(prep => {
         let contenido = `${prep.nombre}\n\n`;
         
         // Agregar ingredientes
@@ -143,10 +143,9 @@ export const generarPDFProfesional = (datosExportacion) => {
           }
         }
         
-        row.push(contenido.trim());
-      } else {
-        row.push('');
-      }
+        return contenido.trim();
+      });
+      row.push(textos.join('\n\n+ '));
     }
     
     rows.push(row);
