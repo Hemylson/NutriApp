@@ -1,6 +1,7 @@
 ---
 import Encabezado from '../components/Encabezado.astro';
 import PwaHead from '../components/PwaHead.astro';
+import ProximasCitas from '../components/pacientes/ProximasCitas.jsx';
 ---
 <!DOCTYPE html>
 <html lang="es">
@@ -52,6 +53,9 @@ import PwaHead from '../components/PwaHead.astro';
                 </div>
             </div>
         </section>
+
+        <!-- Próximas citas (solo con sesión iniciada) -->
+        <ProximasCitas client:only="react" />
 
         <!-- Features Section -->
         <section class="features" id="features">

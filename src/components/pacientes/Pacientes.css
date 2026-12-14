@@ -598,3 +598,35 @@
   color: #6D6562;
   box-shadow: 0 4px 14px rgba(109, 101, 98, 0.12);
 }
+
+/* Próxima cita */
+.pac-cita {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: #f4f8fb;
+  border: 1px solid #dde8f1;
+  color: #4f6d86;
+}
+.pac-cita-pronto { background: #fff4de; border-color: #f1dfb6; color: #7a5a1e; }
+.pac-cita-pasada { background: #f8f7f7; border-color: #eee; color: #8a8280; }
+.pac-cita-texto { display: flex; flex-direction: column; flex: 1; min-width: 180px; }
+.pac-cita-texto span { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.pac-cita-texto strong { font-size: 0.98rem; color: #4a4442; }
+.pac-cita-botones { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.pac-cita-botones button { padding: 0.45rem 0.8rem; font-size: 0.85rem; }
+.pac-cita-editando label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; font-weight: 600; }
+.pac-cita-editando input {
+  padding: 0.45rem 0.6rem;
+  border: 2px solid #dde8f1;
+  border-radius: 10px;
+  font: inherit;
+  color: #6D6562;
+  background: #fff;
+}
+.pac-tarjeta-cita { font-size: 0.82rem; color: #4f6d86; margin-top: 0.35rem; }
+.pac-tarjeta-cita.pronto { color: #7a5a1e; }

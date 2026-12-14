@@ -8,7 +8,7 @@ import { ArrowLeft, Plus, Search, Users } from 'lucide-react';
 import { db, escucharEnVivo, esperarEscritura, ESPACIO_ID } from '../../firebase/config';
 import FormularioPaciente from './FormularioPaciente.jsx';
 import DetallePaciente from './DetallePaciente.jsx';
-import { calcularEdad, formatearFecha } from './utilidades';
+import { calcularEdad, formatearFecha, describirCita, diasHasta } from './utilidades';
 import './Pacientes.css';
 
 const rutaPacientes = (espacio) => collection(db, 'usuarios', espacio, 'pacientes');
@@ -183,6 +183,11 @@ export default function GestionPacientes({ idUsuario = ESPACIO_ID }) {
                     .filter(Boolean).join(' · ') || 'Sin datos personales'}
                 </div>
                 {p.diagnostico && <div className="pac-tarjeta-diagnostico">{p.diagnostico}</div>}
+                {p.proximaCita && diasHasta(p.proximaCita) >= 0 && (
+                  <div className={`pac-tarjeta-cita ${diasHasta(p.proximaCita) <= 1 ? 'pronto' : ''}`}>
+                    Próxima cita: <strong>{describirCita(p.proximaCita, p.horaCita)}</strong>
+                  </div>
+                )}
                 <div className="pac-tarjeta-control">
                   {u
                     ? <>Último control: <strong>{formatearFecha(u.fecha)}</strong>{u.peso != null && <> · {u.peso} kg</>}{u.imc != null && <> · IMC {u.imc}</>}</>

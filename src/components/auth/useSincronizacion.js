@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db, ESPACIO_ID } from '../../firebase/config';
+import { migrarEspacioSiHaceFalta, migracionConocida } from '../../firebase/migracionEspacio';
 
 const CLAVE = 'nutriapp-ultima-sincronizacion';
-const COLECCIONES = ['pacientes', 'planesPlan', 'preparaciones'];
+const COLECCIONES = ['pacientes', 'planesPlan', 'preparaciones', 'calculos'];
 
 /**
  * Mientras haya sesión, mantiene una copia de TODOS los datos en el dispositivo
@@ -16,6 +17,15 @@ const COLECCIONES = ['pacientes', 'planesPlan', 'preparaciones'];
 export function useSincronizacion(usuario) {
   const [ultima, setUltima] = useState(() => leerUltima());
   const [estado, setEstado] = useState('sincronizando');
+
+  // Copia única de los datos del espacio anterior al nuevo
+  useEffect(() => {
+    if (!usuario || migracionConocida()) return;
+    const intentar = () => migrarEspacioSiHaceFalta().catch(error => console.error('Error al mover los datos al espacio nuevo:', error));
+    intentar();
+    window.addEventListener('online', intentar);
+    return () => window.removeEventListener('online', intentar);
+  }, [usuario?.uid]);
 
   useEffect(() => {
     if (!usuario) return;

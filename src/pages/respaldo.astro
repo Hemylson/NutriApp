@@ -1,0 +1,9 @@
+---
+// src/pages/respaldo.astro
+import Layout from '../layouts/Layout.astro';
+import { RespaldoProtegido } from '../components/auth/paginasProtegidas.jsx';
+---
+
+<Layout title="Respaldo de datos - NutriApp">
+  <RespaldoProtegido client:only="react" />
+</Layout>

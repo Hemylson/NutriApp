@@ -1,0 +1,42 @@
+.citas-inicio {
+  max-width: 1200px;
+  margin: 0 auto 2.5rem;
+  padding: 1.4rem 1.5rem;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(235, 146, 163, 0.25);
+  border-radius: 20px;
+  box-shadow: 0 4px 20px rgba(235, 146, 163, 0.12);
+  color: #6D6562;
+  font-family: inherit;
+}
+@media (max-width: 1240px) {
+  .citas-inicio { margin-left: 1.5rem; margin-right: 1.5rem; }
+}
+.citas-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.8rem; }
+.citas-cabecera h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.2rem; color: #C2536C; }
+.citas-cabecera a { color: #C2536C; font-size: 0.88rem; font-weight: 600; }
+.citas-inicio ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.6rem;
+}
+.citas-inicio li a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid #dde8f1;
+  background: #f4f8fb;
+  color: #4f6d86;
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+.citas-inicio li a strong { color: #4a4442; font-size: 0.98rem; }
+.citas-inicio li a.pronto { background: #fff4de; border-color: #f1dfb6; color: #7a5a1e; }
+.citas-inicio li a:hover { border-color: #EB92A3; }
+.citas-vacio { margin: 0.3rem 0 0; font-size: 0.9rem; color: #8a8280; }

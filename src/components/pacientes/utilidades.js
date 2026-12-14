@@ -68,3 +68,23 @@ export function resumenControl(control) {
     imc: control.imc ?? null
   };
 }
+
+/** Días entre hoy y una fecha AAAA-MM-DD (negativo si ya pasó). */
+export function diasHasta(fechaISO, desde = hoyISO()) {
+  if (!fechaISO) return null;
+  const a = new Date(`${desde}T00:00:00`);
+  const b = new Date(`${fechaISO}T00:00:00`);
+  return Math.round((b - a) / 86400000);
+}
+
+/** Texto corto de una cita: "Hoy · 10:30", "Mañana", "En 5 días", "Pasó hace 2 días". */
+export function describirCita(fechaISO, hora = '') {
+  const dias = diasHasta(fechaISO);
+  if (dias == null) return '';
+  const cuando = dias === 0 ? 'Hoy'
+    : dias === 1 ? 'Mañana'
+    : dias > 1 ? `En ${dias} días`
+    : dias === -1 ? 'Fue ayer'
+    : `Fue hace ${-dias} días`;
+  return `${cuando} · ${formatearFecha(fechaISO)}${hora ? ` · ${hora}` : ''}`;
+}

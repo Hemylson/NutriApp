@@ -41,9 +41,11 @@ proveedorGoogle.setCustomParameters({ prompt: 'select_account' });
 
 /**
  * Espacio de datos compartido por las cuentas autorizadas.
- * Se conserva el identificador original para no perder los datos ya guardados.
+ * Los datos se copian una sola vez desde el espacio anterior (ver migracionEspacio.js);
+ * el espacio anterior queda intacto como respaldo.
  */
-export const ESPACIO_ID = 'usuario-temporal';
+export const ESPACIO_ID = 'consultorio';
+export const ESPACIO_ANTERIOR = 'usuario-temporal';
 
 /**
  * Correos que pueden usar la app (variable PUBLIC_CORREOS_PERMITIDOS del .env,

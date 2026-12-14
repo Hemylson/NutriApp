@@ -3,7 +3,7 @@
 // dispositivo para que abra sin internet. Los datos (pacientes, planes...)
 // los guarda Firebase por su cuenta, no este archivo.
 
-const VERSION = 'nutriapp-v2';
+const VERSION = 'nutriapp-v3';
 const CACHE_PAGINAS = `${VERSION}-paginas`;
 const CACHE_ARCHIVOS = `${VERSION}-archivos`;
 
@@ -14,7 +14,8 @@ const PAGINAS = [
   '/calculadora/',
   '/pacientes/',
   '/gestionar-planes/',
-  '/gestionar-preparaciones/'
+  '/gestionar-preparaciones/',
+  '/respaldo/'
 ];
 
 // Quita la barra final para que /calculadora y /calculadora/ sean la misma página

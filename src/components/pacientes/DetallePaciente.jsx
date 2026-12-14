@@ -3,14 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   collection, doc, onSnapshot, query, orderBy, where, setDoc, updateDoc, deleteDoc, Timestamp
 } from 'firebase/firestore';
-import { Edit, Trash2, Calculator, ClipboardList, Plus, Eye, Download, History } from 'lucide-react';
+import { Edit, Trash2, Calculator, ClipboardList, Plus, Eye, Download, History, CalendarDays, FileText } from 'lucide-react';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip
 } from 'recharts';
 import { db, esperarEscritura } from '../../firebase/config';
 import {
   hoyISO, calcularEdad, calcularIMC, formatearFecha,
-  controlMasReciente, compararControles, resumenControl
+  controlMasReciente, compararControles, resumenControl, describirCita, diasHasta
 } from './utilidades';
 import { exportarPlanGuardado, contarPreparaciones } from '../../utils/planes';
 import { clasificarIMCPorEdad, nombreGrupo } from '../../utils/criteriosClinicos';
@@ -82,8 +82,23 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
     if (imc == null) return '';
     const meses = edadEnMeses(paciente.fechaNacimiento, fecha);
     if (meses != null && meses < 229) return 'ver IMC para la edad';
+    if (paciente.grupos?.includes('gestante')) return 'embarazo: ver ganancia de peso';
     const c = clasificarIMCPorEdad(imc, calcularEdad(paciente.fechaNacimiento, fecha));
     return c ? (c.referencia === 'adulto mayor' ? `${c.texto} (adulto mayor)` : c.texto) : '';
+  };
+
+  const [generandoInforme, setGenerandoInforme] = useState(false);
+  const descargarInforme = async () => {
+    setGenerandoInforme(true);
+    try {
+      const { generarInformePaciente } = await import('../../utils/informePaciente');
+      await generarInformePaciente({ paciente, controles, planes, calculos });
+    } catch (error) {
+      console.error('Error al generar el informe:', error);
+      alert('No se pudo generar el informe en PDF.');
+    } finally {
+      setGenerandoInforme(false);
+    }
   };
 
   const ultimo = controles.at(-1) || null;
@@ -149,10 +164,15 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
             <a className="pac-btn-principal" href={`/calculadora?paciente=${paciente.id}`}>
               <Calculator size={18} /> Nuevo cálculo
             </a>
+            <button className="pac-btn-secundario" onClick={descargarInforme} disabled={generandoInforme}>
+              <FileText size={16} /> {generandoInforme ? 'Generando...' : 'Informe PDF'}
+            </button>
             <button className="pac-btn-secundario" onClick={onEditar}><Edit size={16} /> Editar</button>
             <button className="pac-btn-peligro" onClick={onEliminar}><Trash2 size={16} /> Eliminar</button>
           </div>
         </div>
+
+        <ProximaCita paciente={paciente} refPaciente={refPaciente} />
 
         <div className="pac-indicadores">
           <Indicador titulo="Peso actual" valor={ultimo?.peso != null ? `${ultimo.peso} kg` : '—'} />
@@ -282,6 +302,76 @@ export default function DetallePaciente({ idUsuario, paciente, onEditar, onElimi
           </ul>
         )}
       </section>
+    </div>
+  );
+}
+
+function ProximaCita({ paciente, refPaciente }) {
+  const [editando, setEditando] = useState(false);
+  const [fecha, setFecha] = useState(paciente.proximaCita || '');
+  const [hora, setHora] = useState(paciente.horaCita || '');
+  const [guardando, setGuardando] = useState(false);
+
+  const abrir = () => {
+    setFecha(paciente.proximaCita || '');
+    setHora(paciente.horaCita || '');
+    setEditando(true);
+  };
+
+  const guardar = async (nuevaFecha, nuevaHora) => {
+    setGuardando(true);
+    try {
+      await esperarEscritura(updateDoc(refPaciente, {
+        proximaCita: nuevaFecha || null,
+        horaCita: nuevaFecha ? (nuevaHora || '') : '',
+        actualizadoEn: Timestamp.now()
+      }));
+      setEditando(false);
+    } catch (error) {
+      console.error('Error al guardar la cita:', error);
+      alert('No se pudo guardar la cita.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const dias = diasHasta(paciente.proximaCita);
+
+  if (editando) {
+    return (
+      <form className="pac-cita pac-cita-editando" onSubmit={(e) => { e.preventDefault(); guardar(fecha, hora); }}>
+        <CalendarDays size={18} />
+        <label>
+          <span>Fecha</span>
+          <input type="date" value={fecha} min={hoyISO()} onChange={(e) => setFecha(e.target.value)} required />
+        </label>
+        <label>
+          <span>Hora (opcional)</span>
+          <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
+        </label>
+        <div className="pac-cita-botones">
+          <button type="button" className="pac-btn-secundario" onClick={() => setEditando(false)}>Cancelar</button>
+          <button type="submit" className="pac-btn-principal" disabled={guardando || !fecha}>{guardando ? 'Guardando...' : 'Guardar cita'}</button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div className={`pac-cita ${dias != null && dias < 0 ? 'pac-cita-pasada' : dias != null && dias <= 1 ? 'pac-cita-pronto' : ''}`}>
+      <CalendarDays size={18} />
+      <div className="pac-cita-texto">
+        <span>Próxima cita</span>
+        <strong>{paciente.proximaCita ? describirCita(paciente.proximaCita, paciente.horaCita) : 'Sin cita programada'}</strong>
+      </div>
+      <div className="pac-cita-botones">
+        <button type="button" className="pac-btn-secundario" onClick={abrir}>
+          {paciente.proximaCita ? 'Cambiar' : 'Programar'}
+        </button>
+        {paciente.proximaCita && (
+          <button type="button" className="pac-btn-secundario" onClick={() => guardar('', '')} disabled={guardando}>Quitar</button>
+        )}
+      </div>
     </div>
   );
 }
